@@ -120,6 +120,110 @@
   function cy(x, t) { var u = x / W; return H * .56 + H * .085 * Math.sin(u * 3.1 + t * .22) + H * .05 * Math.sin(u * 7.3 - t * .31 + 1.2) + H * .025 * Math.sin(u * 13.0 + t * .5); }
   function wid(x, t) { var u = x / W; return H * (.065 + .06 * (.5 + .5 * Math.sin(u * 4.4 - t * .18 + .7))); }
   var STR = 54;
+  /* ===== v9.7 드론쇼 점 그래픽: 점 하나하나가 3D 로 움직여 단계마다 모양이 됨 =====
+     0 툭·댐: 주먹이 패드를 툭 → 물결처럼 퍼지는 빛 + 스티커가 툭 튀어나옴
+     (0→1 사이) 사람 발자국이 물결을 따라 걸어감
+     1 빈자리·가는 길: 점 구체(AI)가 훑어보고, 아래 지도 격자에 가는 길이 그려짐
+     2 인쇄·펼침·기울임: 벽의 판이 내려와 테이블이 되고, 손이 다시 올려 정리함            */
+  var NP = 1500, SH = [], DLY = [], ACT = [-9, -9, -9], hoverStop = -1;
+  function rr(a, b) { return a + Math.random() * (b - a); }
+  function ell(o, cx, cy0, cz, rx, ry, rz, part) { var u = rr(-1, 1), a = rr(0, 6.2832), s = Math.sqrt(1 - u * u); o.push({ x: cx + rx * s * Math.cos(a), y: cy0 + ry * u, z: cz + rz * s * Math.sin(a), p: part }); }
+  function cap(o, ax, ay, az, bx, by, bz, r, part) { var k = Math.random(), u = rr(-1, 1), a = rr(0, 6.2832), s = Math.sqrt(1 - u * u); o.push({ x: ax + (bx - ax) * k + r * s * Math.cos(a), y: ay + (by - ay) * k + r * u, z: az + (bz - az) * k + r * s * Math.sin(a), p: part }); }
+  function build(list) {   // list: [weight, fn]
+    var o = [], tw = 0; list.forEach(function (l) { tw += l[0]; });
+    list.forEach(function (l) { var n = Math.round(NP * l[0] / tw); for (var i = 0; i < n; i++) l[1](o, i, n); });
+    while (o.length < NP) list[0][1](o, 0, 1); o.length = NP;
+    for (var i = o.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, q = o[i]; o[i] = o[j]; o[j] = q; }   // 섞어야 모양이 바뀔 때 점들이 흩어졌다 모임
+    return o;
+  }
+  function shapes() {
+    NP = W < 700 ? 900 : 1500;
+    var fingers = function (o) { var k = (Math.random() * 4) | 0, x = -.36 + k * .24; cap(o, x, .22, .34, x, -.08, .46, .14, "F"); };
+    SH[0] = build([
+      [30, function (o) { ell(o, 0, .38, 0, .56, .42, .42, "F"); }],
+      [26, fingers],
+      [7, function (o) { cap(o, -.52, .34, .08, -.22, .02, .46, .12, "F"); }],
+      [12, function (o) { cap(o, 0, .76, -.04, 0, 1.08, -.16, .28, "F"); }],
+      [34, function (o, i, n) { var r = 1.08 * Math.sqrt(Math.random()), a = rr(0, 6.2832); o.push({ x: r * Math.cos(a), y: -.46, z: r * Math.sin(a), p: "P" }); }],
+      [8, function (o) { o.push({ x: rr(-.22, .22), y: -.46, z: rr(-.3, .3), p: "S" }); }]
+    ]);
+    SH[1] = build([
+      [56, function (o, i, n) { var k = i + .5, ph = Math.acos(1 - 2 * k / n), th = Math.PI * (1 + Math.sqrt(5)) * k; o.push({ x: .82 * Math.cos(th) * Math.sin(ph), y: .3 + .82 * Math.cos(ph), z: .82 * Math.sin(th) * Math.sin(ph), p: "S" }); }],
+      [7, function (o) { ell(o, 0, .3, 0, .16, .16, .16, "C"); }],
+      [14, function (o) { var a = rr(0, 6.2832); o.push({ x: 1.12 * Math.cos(a), y: .3 + .18 * Math.sin(a), z: 1.12 * Math.sin(a), p: "R" }); }],
+      [23, function (o, i) { var gx = (i % 9), gz = ((i / 9) | 0) % 9; o.push({ x: -1.04 + gx * .26, y: -.82, z: -1.04 + gz * .26, p: "G", gx: gx, gz: gz }); }]
+    ]);
+    var edgeOrFill = function (x0, x1, y0, y1, ef) { if (Math.random() < ef) { var k = Math.random() * 4 | 0, u = Math.random(); return k === 0 ? [x0 + (x1 - x0) * u, y0] : k === 1 ? [x0 + (x1 - x0) * u, y1] : k === 2 ? [x0, y0 + (y1 - y0) * u] : [x1, y0 + (y1 - y0) * u]; } return [rr(x0, x1), rr(y0, y1)]; };
+    SH[2] = build([
+      [22, function (o) { var q = edgeOrFill(-.15, 1.0, -.95, 1.0, .55); o.push({ x: q[0], y: q[1], z: -.32, p: "W" }); }],
+      [26, function (o) { var q = edgeOrFill(0, 1, 0, 1, .5); o.push({ x: 0, y: 0, z: 0, p: "B", u: q[0], v: q[1] }); }],
+      [24, function (o) { ell(o, -.78, -.02, .5, .36, .4, .1, "H"); }],
+      [26, function (o) { var k = (Math.random() * 4) | 0, bx = -.78 + (k - 1.5) * .17; cap(o, bx, .3, .5, bx + (k - 1.5) * .07, .92 - Math.abs(k - 1.5) * .1, .53, .07, "H"); }],
+      [7, function (o) { cap(o, -1.1, -.12, .5, -1.36, .26, .55, .075, "H"); }],
+      [6, function (o) { cap(o, -.78, -.42, .5, -.78, -.9, .42, .19, "H"); }]
+    ]);
+    DLY = []; for (var i = 0; i < NP; i++) DLY.push(Math.random() * .42);
+  }
+  // 단계별 움직임 (시간 t, 누른 뒤 지난 시간 a)
+  function animPoint(k, q, t, a, out) {
+    var x = q.x, y = q.y, z = q.z, b = 0;
+    if (k === 0) {
+      var cyc = a < 1.2 ? a : ((t * .45) % 1.6), hit = cyc < .14 ? cyc / .14 : 1 - Math.min(1, (cyc - .14) / .9);   // 누르면 바로 툭
+      var off = .42 * (1 - hit * hit) + .04 * Math.sin(t * 2);
+      if (q.p === "F") { y += off - .02; z += .02 * Math.sin(t * 2); if (q.z > .3 && q.y < .3) b = .3; }
+      if (q.p === "P") { var d = Math.sqrt(x * x + z * z), age = cyc - .14; if (age > 0 && age < 1.1) { var w = age * 1.6; b = Math.max(0, 1 - Math.abs(d - w) / .12) * (1 - age / 1.1); y += b * .08; } }
+      if (q.p === "S") { var sa = cyc - .14; if (sa > 0 && sa < 1.3) { var e = Math.min(1, sa / .5), up = Math.sin(e * 1.57); y += up * .55; z += up * .48; b = .8 * (1 - Math.max(0, sa - .9) / .4); } else { b = -1; } }
+    } else if (k === 1) {
+      var ca = Math.cos(t * .5), sa2 = Math.sin(t * .5);
+      if (q.p === "S" || q.p === "C") { var nx = x * ca - z * sa2; z = x * sa2 + z * ca; x = nx; var scan = .3 + 1.0 * Math.sin(t * 1.3); b = Math.max(0, 1 - Math.abs(y - scan) / .08) * .9; if (q.p === "C") b = .5 + .5 * Math.sin(t * 6); }
+      if (q.p === "R") { var c2 = Math.cos(t * 1.1), s2 = Math.sin(t * 1.1), rx = x * c2 - z * s2; z = x * s2 + z * c2; x = rx; }
+      if (q.p === "G") { var jp = a < 2.6 ? a : (t * .35) % 2.6, path = PATHK[(q.gx) + "," + (q.gz)]; if (path != null && jp * 9 > path) b = .9; if (q.gx === GOAL[0] && q.gz === GOAL[1]) { b = .6 + .4 * Math.sin(t * 8); y += .06; } }
+    } else {
+      var cy2 = a < 4 ? a : (t * .25 % 1) * 4, ang;
+      if (cy2 < .8) ang = cy2 / .8; else if (cy2 < 2.2) ang = 1; else if (cy2 < 3.3) ang = 1 - (cy2 - 2.2) / 1.1; else ang = 0;
+      ang = ang * ang * (3 - 2 * ang); var th = ang * 1.5708;
+      if (q.p === "B") { var len = q.v * .75; x = .05 + q.u * .85; y = -.1 + len * Math.cos(th); z = -.29 + len * Math.sin(th); b = .15 + ang * .4; }
+      if (q.p === "H") {   // 손: 판을 올리러 다가갔다가 함께 들어 올림
+        var reach = cy2 > 1.9 && cy2 < 3.6 ? Math.min(1, (cy2 - 1.9) / .3) * (cy2 > 3.3 ? 1 - (cy2 - 3.3) / .3 : 1) : 0;
+        var ex = .48, ey = -.1 + .75 * Math.cos(th) - .22, ez = -.29 + .75 * Math.sin(th) + .02;   // 판 끝 아래를 손바닥으로 받침
+        x += (ex - -.62) * reach; y += (ey - .05) * reach; z += (ez - .5) * reach;
+      }
+    }
+    out.x = x; out.y = y; out.z = z; out.b = b;
+  }
+  var PATHK = {}, GOAL = [7, 2];
+  function newPath() {
+    PATHK = {}; GOAL = [5 + ((Math.random() * 4) | 0), 1 + ((Math.random() * 6) | 0)];
+    var x = 0, z = 8, k = 0; PATHK[x + "," + z] = k++;
+    while (x !== GOAL[0] || z !== GOAL[1]) { if (x !== GOAL[0] && (Math.random() < .55 || z === GOAL[1])) x += x < GOAL[0] ? 1 : -1; else z += z < GOAL[1] ? 1 : -1; PATHK[x + "," + z] = k++; }
+    for (var key in PATHK) PATHK[key] = PATHK[key] / k * 9;
+  }
+  newPath();
+  var P3 = { x: 0, y: 0, z: 0, b: 0 }, MX = 0, MY = 0;
+  function proj(k, q, t, a, cx0, cy0, R, yaw, outArr, i) {
+    animPoint(k, q, t, a, P3);
+    var c = Math.cos(yaw), s = Math.sin(yaw), x = P3.x * c - P3.z * s, z = P3.x * s + P3.z * c, y = P3.y;
+    var cp = Math.cos(-.32 + MY * .15), sp = Math.sin(-.32 + MY * .15), y2 = y * cp - z * sp, z2 = y * sp + z * cp;
+    var f = 3.4 / (3.4 + z2);
+    outArr[i * 4] = cx0 + x * R * f; outArr[i * 4 + 1] = cy0 - y2 * R * f; outArr[i * 4 + 2] = f; outArr[i * 4 + 3] = P3.b;
+  }
+  var PA = new Float32Array(1600 * 4), PB = new Float32Array(1600 * 4);
+  // 발자국 (신발 밑창 모양의 점 묶음)
+  var SOLE = []; for (var si = 0; si < 40; si++) { var aa = rr(0, 6.2832), rrr = Math.sqrt(Math.random()); var heel = si < 14; SOLE.push(heel ? [Math.cos(aa) * .42 * rrr - .62, Math.sin(aa) * .36 * rrr] : [Math.cos(aa) * .6 * rrr + .25, Math.sin(aa) * .48 * rrr]); }
+  function drawFoot(x, y, ang, sz, al, left) {
+    var c = Math.cos(ang), s = Math.sin(ang);
+    for (var i = 0; i < SOLE.length; i++) { var px = SOLE[i][0] * sz, py = SOLE[i][1] * sz * (left ? 1 : -1); ctx.fillStyle = "rgba(255,244,214," + (al * (.75 + .25 * (i % 3) / 2)).toFixed(3) + ")"; ctx.fillRect(x + px * c - py * s - 1.5, y + px * s + py * c - 1.5, 3, 3); }
+    var g = ctx.createRadialGradient(x, y, 0, x, y, sz * 1.1); g.addColorStop(0, "rgba(255,226,160," + (al * .28).toFixed(3) + ")"); g.addColorStop(1, "rgba(255,226,160,0)"); ctx.fillStyle = g; ctx.fillRect(x - sz * 1.1, y - sz * 1.1, sz * 2.2, sz * 2.2);
+  }
+  shapes(); addEventListener("resize", shapes);
+  function stopAt(clientX, clientY) {
+    var b = cv.getBoundingClientRect(), x = clientX - b.left, y = clientY - b.top, s = Math.round(camS / W), X = (s + .5) * W - camS;
+    var Rz = Math.min(W * .27, H * .15); return Math.hypot(x - X, y - Math.max(Math.min(H * .66, 250 + Rz * 2.05), cy((s + .5) * W, (performance.now() - t0) / 1000) - Rz * .35)) < Rz * 1.7 ? s : -1;
+  }
+  cv.addEventListener("pointermove", function (e) { var b = cv.getBoundingClientRect(); MX = ((e.clientX - b.left) / W - .5); MY = ((e.clientY - b.top) / H - .5); hoverStop = stopAt(e.clientX, e.clientY); cv.style.cursor = hoverStop >= 0 ? "pointer" : ""; });
+  cv.addEventListener("pointerleave", function () { MX = MY = 0; hoverStop = -1; });
+  cv.addEventListener("click", function (e) { var s = stopAt(e.clientX, e.clientY); if (s < 0) return; ACT[s] = (performance.now() - t0) / 1000; if (s === 1) newPath(); });
+  var HINT = ["눌러서 툭 쳐 보기", "눌러서 다시 판단하기", "눌러서 판 펼치기"];
   function frame(now) {
     requestAnimationFrame(frame);
     var r = sec.getBoundingClientRect(); if (r.bottom < -50 || r.top > innerHeight + 50) return;
@@ -162,22 +266,81 @@
     var head = Math.min(cam + W * .5 + 0, (N - .5) * W);
     for (var q = 0; q < 40; q++) { var hx = head - q * 7, hy = cy(hx, t), al = (1 - q / 40) * .5; ctx.fillStyle = "rgba(255,230,170," + al.toFixed(3) + ")"; ctx.beginPath(); ctx.arc(hx - cam, hy, 2.4 - q * .04, 0, 6.283); ctx.fill(); }
     ctx.globalCompositeOperation = "source-over";
-    // 단계 표시: 고리 + 위로 올라간 줄 + 점
+    // v9.7 단계 그래픽: 점 무리(드론쇼) — 머무를 땐 그 단계 모양, 넘어갈 땐 점들이 흩어져 날아가 다음 모양으로
+    var Rz = Math.min(W * .27, H * .15), sF = cam / W, i0 = Math.max(0, Math.min(N - 1, Math.floor(sF + 1e-4))), mF = Math.min(1, Math.max(0, sF - i0));
+    if (i0 >= N - 1) { i0 = N - 1; mF = 0; }
+    var YMIN = Math.min(H * .66, 250 + Rz * 2.05), XA = (i0 + .5) * W, YA = Math.max(YMIN, cy(XA, t) - Rz * .35), XB = (i0 + 1.5) * W, YB = Math.max(YMIN, cy(XB, t) - Rz * .35), yaw = -.38 + .3 * Math.sin(t * .32) + MX * .9;
+    var aA = t - ACT[i0], aB = i0 + 1 < N ? t - ACT[i0 + 1] : 9;
+    for (var pi2 = 0; pi2 < NP; pi2++) proj(i0, SH[i0][pi2], t, aA, XA - cam, YA, Rz, yaw, PA, pi2);
+    var morph = mF > .001 && i0 + 1 < N;
+    if (morph) for (var pj = 0; pj < NP; pj++) proj(i0 + 1, SH[i0 + 1][pj], t, aB, XB - cam, YB, Rz, yaw, PB, pj);
+    ctx.globalCompositeOperation = "lighter";
+    for (var k2 = 0; k2 < NP; k2++) {
+      var o = k2 * 4, x = PA[o], y = PA[o + 1], f = PA[o + 2], br = PA[o + 3], fl = 0;
+      if (morph) {
+        var e = Math.min(1, Math.max(0, (mF * 1.45 - DLY[k2]) / .9)); e = e * e * (3 - 2 * e);
+        x += (PB[o] - x) * e; y += (PB[o + 1] - y) * e - Math.sin(e * 3.1416) * Rz * (.5 + DLY[k2]); f += (PB[o + 2] - f) * e; br += (PB[o + 3] - br) * e; fl = Math.sin(e * 3.1416);
+      }
+      if (br < -.5) continue;
+      if (x < -20 || x > W + 20) continue;
+      var near = Math.min(1, Math.max(0, (f - .78) / .45)), al = (.28 + .6 * near) * (1 + br * 1.6) * (morph ? 1 - .55 * fl : 1), sz = (.9 + 1.6 * near) * (W < 700 ? .85 : 1) + br * 1.4;
+      ctx.fillStyle = br > .35 ? "rgba(255,246,222," + Math.min(1, al).toFixed(3) + ")" : "rgba(255,214,140," + Math.min(1, al).toFixed(3) + ")";
+      ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+    }
+    // 0 → 1 사이: 사람 발자국이 물결을 따라 한 걸음씩
+    if (i0 === 0 && mF > .01 && mF < .99) {
+      var STEPS = 9;
+      for (var fs = 0; fs < STEPS; fs++) {
+        var at = (fs + 1) / (STEPS + 1), shown = (mF - at * .92) / .12; if (shown <= 0) continue;
+        var fx = XA + (XB - XA) * at, fy = cy(fx, t), dx2 = 6, ang2 = Math.atan2(cy(fx + dx2, t) - fy, dx2), side = fs % 2 ? 1 : -1;
+        var fade = Math.max(0, 1 - (mF - at * .92) / .6), lift = Math.max(0, 1 - shown) * 8;
+        drawFoot(fx - cam - Math.sin(ang2) * side * Rz * .11, fy + Math.cos(ang2) * side * Rz * .11 - lift, ang2, Rz * .28, Math.min(1, shown) * fade, side > 0);
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // 안내 + 카드 위치
     for (var s = 0; s < N; s++) {
-      var X = (s + .5) * W, x0 = X - cam; if (x0 < -200 || x0 > W + 200) continue;
-      var Y = cy(X, t), act = Math.max(0, 1 - Math.abs(cam - s * W) / (W * .6)), R1 = Math.min(W, H) * (.055 + .02 * act);
-      ctx.strokeStyle = "rgba(255,236,190," + (.25 + .55 * act).toFixed(3) + ")"; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(x0, Y, R1, 0, 6.283); ctx.stroke();
-      ctx.strokeStyle = "rgba(255,236,190," + (.12 + .25 * act).toFixed(3) + ")";
-      ctx.beginPath(); ctx.ellipse(x0 + 4, Y + 3, R1 * 1.13, R1 * 1.08, .3 + t * .1, 0, 6.283); ctx.stroke();
-      ctx.fillStyle = "rgba(255,240,205," + (.5 + .5 * act).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(x0, Y, 3.2, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = "rgba(255,236,190," + (.2 + .5 * act).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(x0, Y, 8, 0, 6.283); ctx.stroke();
-      var top = Y - R1 - H * .06; ctx.beginPath(); ctx.moveTo(x0, Y - 8); ctx.lineTo(x0, top); ctx.stroke();
-      ctx.fillStyle = "rgba(255,240,205," + (.4 + .6 * act).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(x0, top, 3, 0, 6.283); ctx.fill();
-      stops[s].style.setProperty("--y", (top - 18).toFixed(1) + "px"); stops[s].style.setProperty("--act", act.toFixed(3));
+      var X = (s + .5) * W, x0 = X - cam, act = Math.max(0, 1 - Math.abs(cam - s * W) / (W * .6));
+      var Yc = Math.max(YMIN, cy(X, t) - Rz * .35), top = Yc - Rz * 2.05;
+      stops[s].style.setProperty("--y", (top - 6).toFixed(1) + "px"); stops[s].style.setProperty("--act", act.toFixed(3));
       stops[s].classList.toggle("is-on", act > .5);
+      if (act > .85 && x0 > 0 && x0 < W) {
+        ctx.font = "600 12px Pretendard, sans-serif"; ctx.textAlign = "center";
+        var ha = (hoverStop === s ? .95 : .5) * (.75 + .25 * Math.sin(t * 3));
+        ctx.fillStyle = "rgba(255,226,160," + ha.toFixed(3) + ")"; ctx.fillText("● " + HINT[s], x0, Yc + Rz * 1.45);
+      }
     }
     idx.forEach(function (li, k) { li.classList.toggle("is-on", k === cur); li.classList.toggle("is-past", k < cur); });
   }
   requestAnimationFrame(frame);
+})();
+
+/* v9.7 장면 이음: 섹션 사이에 여백(그라데이션)을 넣고, 각 섹션의 위·아래 끝은 자기 바탕색으로 녹아들게 → 뚝 끊기지 않게 */
+(function () {
+  var doc = document;
+  function col(el) {
+    var o = el.getAttribute("data-seam"); if (o) return o;
+    var c = getComputedStyle(el).backgroundColor;
+    if (!c || c === "transparent" || /rgba\(.*,\s*0\)$/.test(c)) c = getComputedStyle(doc.body).backgroundColor;
+    return c;
+  }
+  function edge(sec, pos, c) {
+    var d = doc.createElement("div"); d.className = "seam-" + pos; d.setAttribute("aria-hidden", "true"); d.style.setProperty("--c", c);
+    sec.appendChild(d); return d;
+  }
+  function run() {
+    var secs = Array.prototype.slice.call(doc.querySelectorAll("main > section"));
+    secs.forEach(function (s, i) {
+      var c = col(s), top = s.getAttribute("data-seam-top") || c, bot = s.getAttribute("data-seam-bot") || c;
+      if (getComputedStyle(s).position === "static") s.style.position = "relative";
+      if (i > 0) s._st = edge(s, "t", top);
+      var nx = secs[i + 1]; if (!nx) return;
+      s._sb = edge(s, "b", bot);
+      var g = doc.createElement("div"); g.className = "seam-gap"; g.setAttribute("aria-hidden", "true");
+      g.style.background = "linear-gradient(180deg," + bot + "," + (nx.getAttribute("data-seam-top") || col(nx)) + ")";
+      nx.parentNode.insertBefore(g, nx); s._gap = g;
+    });
+    window.__SEAMS = secs;
+  }
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", run); else run();
 })();

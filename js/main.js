@@ -933,3 +933,44 @@
   layout(true);
   requestAnimationFrame(frame);
 })();
+
+/* v9.7 장면 이음: 섹션 사이에 여백(그라데이션)을 넣고, 각 섹션의 위·아래 끝은 자기 바탕색으로 녹아들게 → 뚝 끊기지 않게 */
+(function () {
+  var doc = document;
+  function col(el) {
+    var o = el.getAttribute("data-seam"); if (o) return o;
+    var c = getComputedStyle(el).backgroundColor;
+    if (!c || c === "transparent" || /rgba\(.*,\s*0\)$/.test(c)) c = getComputedStyle(doc.body).backgroundColor;
+    return c;
+  }
+  function edge(sec, pos, c) {
+    var d = doc.createElement("div"); d.className = "seam-" + pos; d.setAttribute("aria-hidden", "true"); d.style.setProperty("--c", c);
+    sec.appendChild(d); return d;
+  }
+  function run() {
+    var secs = Array.prototype.slice.call(doc.querySelectorAll("main > section, #signSequence"));
+    secs.forEach(function (s, i) {
+      var c = col(s), top = s.getAttribute("data-seam-top") || c, bot = s.getAttribute("data-seam-bot") || c;
+      if (getComputedStyle(s).position === "static") s.style.position = "relative";
+      if (i > 0) s._st = edge(s, "t", top);
+      var nx = secs[i + 1]; if (!nx) return;
+      s._sb = edge(s, "b", bot);
+      var g = doc.createElement("div"); g.className = "seam-gap"; g.setAttribute("aria-hidden", "true");
+      g.style.background = "linear-gradient(180deg," + bot + "," + (nx.getAttribute("data-seam-top") || col(nx)) + ")";
+      nx.parentNode.insertBefore(g, nx); s._gap = g;
+    });
+    window.__SEAMS = secs;
+  }
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", run); else run();
+})();
+
+/* 팔각형 판이 밤이면 그 위·아래 이음 색도 밤색으로 */
+(function () {
+  var st = document.getElementById("sStage"), sec = document.querySelector(".select"); if (!st || !sec || !window.MutationObserver) return;
+  new MutationObserver(function () {
+    var night = st.classList.contains("is-night"), c = night ? "#1E1F34" : "#EBE1C6";
+    if (sec._st) sec._st.style.setProperty("--c", c); if (sec._sb) sec._sb.style.setProperty("--c", c);
+    if (sec._gap) sec._gap.style.background = "linear-gradient(180deg," + c + ",#FFFDF4)";
+    var prev = sec.previousElementSibling; if (prev && prev.className === "seam-gap") prev.style.background = "linear-gradient(180deg,#FFFDF4," + c + ")";
+  }).observe(st, { attributes: true, attributeFilter: ["class"] });
+})();

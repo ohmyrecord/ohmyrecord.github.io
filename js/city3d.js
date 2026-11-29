@@ -2332,6 +2332,10 @@
     var sc = new T.Scene(); try { sc.environment = makeEnv(r); } catch (e) { }
     sc.add(new T.HemisphereLight(0xFFFFFF, 0x9A948A, 0.9));
     var key1 = new T.DirectionalLight(0xFFF4E2, 2.2); key1.position.set(-1.2, 2, 2.2); sc.add(key1);
+    // v9.7 실제 그림자: 키 조명이 제품 그림자를 바닥에 드리움 (부드러운 가장자리)
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+    key1.castShadow = true; key1.shadow.mapSize.set(1024, 1024); key1.shadow.radius = 4; key1.shadow.bias = -0.0004; key1.shadow.normalBias = 0.01;
+    var sgnd = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: .26 })); sgnd.rotation.x = -Math.PI / 2; sgnd.receiveShadow = true; sc.add(sgnd);
     var rim = new T.DirectionalLight(0xDCE6FF, 1.1); rim.position.set(1.5, 1.2, -2); sc.add(rim);
     var cam = new T.PerspectiveCamera(26, 1, 0.01, 50);
     var spin = new T.Group(); sc.add(spin);
@@ -2340,7 +2344,7 @@
     gr.addColorStop(0, "rgba(20,22,18,.42)"); gr.addColorStop(1, "rgba(20,22,18,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     var sh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sc.add(sh);
-    VW = { r: r, sc: sc, cam: cam, spin: spin, sh: sh, rotY: -0.6, rotX: 0.1, vy: 0, vx: 0, drag: false, idle: 0, models: {}, on: false, name: "" };
+    VW = { r: r, sc: sc, cam: cam, spin: spin, sh: sh, sgnd: sgnd, key: key1, rotY: -0.6, rotX: 0.1, vy: 0, vx: 0, drag: false, idle: 0, models: {}, on: false, name: "" };
     var el = r.domElement, lx = 0, ly = 0, lt = 0;
     el.style.touchAction = "pan-y"; el.style.cursor = "grab";
     el.addEventListener("pointerdown", function (e) { VW.drag = true; lx = e.clientX; ly = e.clientY; lt = performance.now(); VW.vy = VW.vx = 0; el.setPointerCapture(e.pointerId); el.style.cursor = "grabbing"; });
@@ -2371,7 +2375,7 @@
     try { if (!VW) viewerInit(); } catch (e) { return false; }
     if (!VW.models[name]) {
       var root = g.scene.clone(true), box = new T.Box3().setFromObject(root), sz = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
-      root.position.sub(ctr); root.traverse(function (o) { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { o.material = o.material.clone(); o.material.envMapIntensity = 1; } });
+      root.position.sub(ctr); root.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { o.material = o.material.clone(); o.material.envMapIntensity = 1.15; } });
       var wrap = new T.Group(); wrap.add(root); wrap.userData = { h: sz.y, r: Math.max(sz.x, sz.z), d: sz.length() };
       VW.models[name] = wrap;
     }
@@ -2380,6 +2384,8 @@
     var H = m.userData.h, fit = Math.max(H * 0.62, m.userData.d * 0.5) / Math.tan(VW.cam.fov * Math.PI / 360);   // 넓은 물건(안경)도 화면 안에 다 들어오게
     VW.cam.position.set(0, H * 0.06, fit); VW.cam.lookAt(0, 0, 0);
     VW.sh.position.y = -H / 2 - 0.002; VW.sh.scale.setScalar(m.userData.r * 2.4);
+    var R2 = m.userData.d; VW.sgnd.position.y = -H / 2 - 0.001; VW.sgnd.scale.setScalar(R2 * 4);
+    VW.key.position.set(-1.2 * R2, 2 * R2, 2.2 * R2); var scam = VW.key.shadow.camera; scam.left = scam.bottom = -R2; scam.right = scam.top = R2; scam.near = .01; scam.far = R2 * 8; scam.updateProjectionMatrix();
     if (VW.r.domElement.parentNode !== holder) holder.appendChild(VW.r.domElement);
     VW.r.domElement.style.width = "100%"; VW.r.domElement.style.height = "100%"; VW.r.domElement.style.display = "block";
     VW.on = true; VW.name = name; VW.rotY = -0.6; VW.rotX = 0.1; VW.vy = 0.05; VW.idle = 0; VW.w = 0;

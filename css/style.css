@@ -886,3 +886,15 @@ html.is-locked, html.is-locked body { overscroll-behavior: none; }
 .sel-coach-zm .mag { width: 82px; height: 82px; }
 .sel-coach.zoom { width: 380px; margin-left: -190px; }
 .sel-coach.zoom p { font-size: 18px; padding: 12px 22px; margin-top: 18px; }
+
+/* v9.7 장면 이음 (위·아래 끝은 바탕색으로 녹고, 섹션 사이엔 그라데이션 여백) */
+.seam-t, .seam-b { position: absolute; left: 0; right: 0; height: min(34vh, 320px); pointer-events: none; z-index: 40; }
+.seam-t { top: 0; background: linear-gradient(180deg, var(--c) 0%, var(--c) 12%, transparent 100%); }
+.seam-b { bottom: 0; background: linear-gradient(0deg, var(--c) 0%, var(--c) 12%, transparent 100%); }
+.seam-gap { height: 22vh; position: relative; z-index: 1; }
+@media (max-width: 768px) { .seam-gap { height: 14vh; } .seam-t, .seam-b { height: 22vh; } }
+.sec-gap { display: none; }
+.edge-fade { display: none; }
+.seam-t, .seam-b { height: min(42vh, 380px); }
+.seam-t { background: linear-gradient(180deg, var(--c) 0%, var(--c) 16%, color-mix(in srgb, var(--c) 62%, transparent) 42%, color-mix(in srgb, var(--c) 24%, transparent) 72%, transparent 100%); }
+.seam-b { background: linear-gradient(0deg, var(--c) 0%, var(--c) 16%, color-mix(in srgb, var(--c) 62%, transparent) 42%, color-mix(in srgb, var(--c) 24%, transparent) 72%, transparent 100%); }

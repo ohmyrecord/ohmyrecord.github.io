@@ -1139,7 +1139,7 @@
     function storyStage(host, kind) {
       var D = STORY[kind], big = kind === "sf";
       var sc = new T.Scene(), cam = new T.PerspectiveCamera(big ? 26 : 24, 1, .01, 40), S = { host: host, sc: sc, cam: cam, p: 0, cur: -2, kind: kind };
-      sc.environment = ENV_DAY; sc.environmentIntensity = .5;
+      sc.environment = ENV_DAY; sc.environmentIntensity = .7;   // v9.7: 재질 반사를 조금 더 살림
       keyLight(sc, 0xFFE9CF, 3.2, big ? new T.Vector3(-2.2, 4, 3) : new T.Vector3(-.6, 1.4, .9), big ? 1.6 : .35, big ? new T.Vector3(0, 1, 0) : null);
       var rim = new T.DirectionalLight(0xFFB547, big ? 2.4 : 2.0); rim.position.set(big ? 2.6 : .9, big ? 2.4 : .55, big ? -2.6 : -.9); sc.add(rim);   // 뒤에서 호박색 윤곽
       realLight(sc, big ? 1.6 : .35);
@@ -1177,6 +1177,8 @@
       S.update = function (dt, t) {
         var r = sec.getBoundingClientRect(), span = Math.max(1, sec.offsetHeight - innerHeight), p = clamp(-r.top / span, 0, 1);
         S.p = p; var n = D.stops.length, A = 1 / (n + 1);
+        // v9.7: 위에서 내려오는 동안(아직 고정 전)에는 3D 를 숨겨 두고, 화면에 고정되는 순간부터 나타나며 부품이 모임
+        var ent = clamp(1 - r.top / (innerHeight * .3), 0, 1); host.style.opacity = (ent * ent).toFixed(3); host.style.transform = "translateY(" + ((1 - ent) * 40).toFixed(1) + "px)";
         if (p > .96) { sec.classList.add("is-done"); try { sessionStorage.setItem("pp-story-" + kind, "1"); } catch (e) {} unlock(kind); }
         if (cta) cta.classList.toggle("is-on", p > .9);
         if (!S.m) return;
