@@ -66,14 +66,14 @@
   function release(a) { if (!a.model) return; a.model.busy = false; a.model.root.visible = false; K.group.remove(a.model.root); a.model = null; }
   function setAnim(a, snap) {
     var p = a.model; if (!p) return; var an, o = { fade: snap ? 0 : .25 };
-    if (a.state === "walk") { an = a.sp > 1.9 ? (a.id % 2 ? "run" : "running") : a.walk; o.speed = a.sp > 1.9 ? a.sp / 3.4 : a.sp / (a.walk === "strutwalking" ? 1.05 : 1.35); if (snap) o.at = a.ph; }
+    if (a.state === "walk") { an = a.sp > 1.9 ? "standardwalk" : a.walk; o.speed = a.sp > 1.9 ? a.sp / 1.35 : a.sp / (a.walk === "strutwalking" ? 1.05 : 1.35); if (snap) o.at = a.ph; }
     else if (a.state === "stand") { an = a.idleAnim || "idle"; o.inPlace = true; if (snap) o.at = a.ph; }
     else if (a.state === "perform") { an = a.perfAnim; o.inPlace = true; if (snap) o.at = a.ph; }
     else if (a.state === "react") { an = a.reactAnim || "reaction"; o.once = true; o.force = !snap; }
     else if (a.state === "down") { an = "death"; o.once = true; if (snap) o.at = .99; }
     else if (a.state === "litter") { an = "dismissinggesture"; o.once = true; }
     else if (a.state === "angry") { an = "angry"; if (snap) o.at = a.ph * .5; }
-    else if (a.state === "flee") { an = "running"; o.speed = (a.fleeSp || 3.4) / 3.3; }
+    else if (a.state === "flee") { an = "standardwalk"; o.speed = (a.fleeSp || 3.4) / 1.35; }
     else an = "idle";
     if (a.anim !== an || o.force) { p.play(an, o); a.anim = an; } else if (o.speed != null) p.play(an, o);
   }

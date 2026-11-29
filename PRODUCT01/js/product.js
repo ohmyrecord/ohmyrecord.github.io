@@ -1317,6 +1317,28 @@
       var ms = performance.now() - now; FT = FT * .92 + (now - (prevNow || now)) * .08; prevNow = now;
       if (++fc > 50 && !window.PP_DTMAX) { if (FT > 26 && PR > .7) { PR = Math.max(.7, PR * .86); r.setPixelRatio(PR); S.w = 0; fc = 0; } else if (FT < 17.5 && PR < PR0) { PR = Math.min(PR0, PR * 1.08); r.setPixelRatio(PR); S.w = 0; fc = -120; } else fc = 0; }
     })(0);
+    /* v9.8 끊김 줄이기: 각 장면이 화면에 붙기 전에, 브라우저가 한가할 때 셰이더를 미리 만들어 둠
+       (모델은 조금 늦게 들어오므로 두 번 훑음 · 한 번에 한 장면씩 나눠서) */
+    (function () {
+      var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 60); };
+      var C = r.compileAsync ? "compileAsync" : "compile", tmpRT = new T.WebGLRenderTarget(8, 8, { type: T.HalfFloatType });
+      function pass() {
+        var keys = Object.keys(STAGES), i = 0;
+        (function one() {
+          if (i >= keys.length) return;
+          var S = STAGES[keys[i++]];
+          try {
+            if (S && S.sc && S.cam && E.active !== S) {
+              if (S.render) { r.setRenderTarget(tmpRT); r[C](S.sc, S.cam); r.setRenderTarget(null); }
+              r[C](S.sc, S.cam);
+            }
+          } catch (e) {}
+          idle(one, { timeout: 800 });
+        })();
+      }
+      setTimeout(function () { idle(pass, { timeout: 2000 }); }, 1200);
+      setTimeout(function () { idle(pass, { timeout: 2000 }); }, 5000);
+    })();
     E.ok = true; window.PP3D = { E: E, STAGES: STAGES, T: T };
   }
   initE();

@@ -14,7 +14,7 @@
               armL: "LeftArm", elbL: "LeftForeArm", armR: "RightArm", elbR: "RightForeArm" };
   var ORDER = ["hip", "spine", "head", "legL", "kneeL", "legR", "kneeR", "armL", "elbL", "armR", "elbR"];
   function buf(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; }
-  MX.IDLE = "breathidle";
+  MX.IDLE = "standidle";   // v9.8: 사람 모델 폴더의 '가만히 서 있기' 자세
   MX.CALM = .65;
   function apronMaterial(col) {
     var m = new T.MeshStandardMaterial({ color: col, roughness: .8, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -141,7 +141,7 @@
     var vb = {}, ctl = [];
     ORDER.forEach(function (k) { var v = new T.Object3D(); vb[k] = v; var i2 = BY[MAP[k]]; if (i2 != null) ctl.push({ k: k, v: v, bone: bones[i2], i: i2 }); });
     var q0 = bones.map(function (b) { return b.quaternion.clone(); }), p0 = bones.map(function (b) { return b.position.clone(); });
-    var walk = clip(tp, "standardwalk"), idle = clip(tp, "idle");
+    var walk = clip(tp, "standardwalk"), idle = clip(tp, "standidle") || clip(tp, "idle");
     var hipY = tp.hipW.y * R0.H; vb.hip.position.y = hipY;
     var hipM3 = new T.Matrix3().setFromMatrix4(tp.hipPInv), hipUp = new T.Vector3();
     var pose = {}, mq = [], tq = new T.Quaternion(), qc = new T.Quaternion(), qi = new T.Quaternion(), ql = new T.Quaternion();

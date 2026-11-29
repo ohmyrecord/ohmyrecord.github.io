@@ -578,6 +578,20 @@
       var face = sp.ry + world.rotation.y; S.yawT = face + .5;
     } else { S.ttx = 0; S.ttz = 0; S.distT = S.fitDist; S.pitchT = .82; S.yawT = null; S.userZoom = false; }
   };
+  /* v9.8 끊김 줄이기: 화면에 들어오기 전 (브라우저가 한가할 때) 판을 미리 만들고, 셰이더를 낮·밤 두 벌 모두 미리 컴파일 */
+  api.prebuild = function () {
+    if (!ok) return false;
+    try {
+      if (!S.built) build();
+      tryRealModels();
+      var vis = L.pts.map(function (pl) { return pl.visible; });
+      var C = renderer.compileAsync ? "compileAsync" : "compile";
+      L.pts.forEach(function (pl) { pl.visible = false; }); renderer[C](scene, camera);
+      L.pts.forEach(function (pl) { pl.visible = true; }); renderer[C](scene, camera);
+      L.pts.forEach(function (pl, i) { pl.visible = vis[i]; });
+      return true;
+    } catch (e) { return false; }
+  };
   api.setHot = function (j) { S.hot = j; };
 
   /* ---------- 매 프레임 ---------- */

@@ -667,7 +667,7 @@
     var groups = {};
     root.traverse(function (o) {
       if (!o.isMesh || (filter && !filter(o))) return;
-      var g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+      var g = f32(o.geometry.clone()); g.applyMatrix4(o.matrixWorld);
       if (extra) g.applyMatrix4(extra);
       Object.keys(g.attributes).forEach(function (k) { if (k !== "position" && k !== "normal" && k !== "uv") g.deleteAttribute(k); });
       if (!g.attributes.normal) g.computeVertexNormals();
@@ -687,7 +687,12 @@
     });
   }
   function matte(m) {   // 팀 무드: 무광 플라스틱이 메인 (유리·금속은 보조)
-    if (m && m.isMeshStandardMaterial) { m.envMapIntensity = 0.9; if (!/glass|glazing|Curtain/i.test(m.name || "")) m.roughness = Math.max(m.roughness, 0.55); }
+    // v9.8 사실감: 완전 무광 대신 '반무광(새틴)' — 주변 빛이 면을 따라 은은하게 흐르고 모서리에 하이라이트가 생김
+    if (m && m.isMeshStandardMaterial) {
+      m.envMapIntensity = 1.25;
+      if (!/glass|glazing|Curtain/i.test(m.name || "")) m.roughness = Math.min(0.5, Math.max(m.roughness, 0.34));
+      if (m.isMeshPhysicalMaterial) { m.clearcoat = Math.max(m.clearcoat || 0, .25); m.clearcoatRoughness = .35; }
+    }
     return m;
   }
   function trs(x, y, z, ry, s, sy) {
@@ -698,8 +703,20 @@
      거리 키트 (kit_street): 건물 16종 · 노점 수레를 뽑아 길가에 줄지어 세움
      재질은 몇 가지로 묶어(벽 · 몸체 · 유리 · 불빛 · 실내) 그리는 횟수를 줄임
      ========================================================= */
+  /* v9.8 용량 줄이기: 모델 좌표를 정수로 압축해 담았으므로(KHR_mesh_quantization), 옮기기 전에 소수(float)로 풀어 둠 */
+  function f32(g) {
+    Object.keys(g.attributes).forEach(function (k) {
+      var a = g.attributes[k];
+      if (a.isInterleavedBufferAttribute || a.normalized || !(a.array instanceof Float32Array)) {
+        var n = a.itemSize, arr = new Float32Array(a.count * n);
+        for (var i = 0; i < a.count; i++) for (var c = 0; c < n; c++) arr[i * n + c] = a.getComponent(i, c);
+        g.setAttribute(k, new T.BufferAttribute(arr, n));
+      }
+    });
+    return g;
+  }
   function prepGeo(o, mtx, withUV) {
-    var g = o.geometry.clone(); g.applyMatrix4(mtx);
+    var g = f32(o.geometry.clone()); g.applyMatrix4(mtx);
     Object.keys(g.attributes).forEach(function (k) { if (k !== "position" && k !== "normal" && !(withUV && k === "uv")) g.deleteAttribute(k); });
     if (!g.attributes.normal) g.computeVertexNormals();
     if (withUV && !g.attributes.uv) g.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -1099,8 +1116,27 @@
       if (PROD.fm && PROD.sf) { buildRelay(); api.relayReady = true; }
       api.modelsReady = true;
       shadowSetup();
+      idle(warmup);
     } catch (e) { if (window.console) console.warn("3D 모델을 넣는 중 문제:", e); }
   }
+
+  /* v9.8 끊김 줄이기 — 처음 보이는 순간 셰이더를 만드느라 멈추던 것을, 브라우저가 한가할 때 미리 해 둠
+     · 숨겨 둔 사람·소품까지 전부 (three 의 compile 은 숨긴 것도 포함)
+     · 릴레이 초점 흐림(DOF)은 '화면 밖 그림'에 그리므로 셰이더가 한 벌 더 필요 → 그것도 미리 */
+  function idle(fn) { (window.requestIdleCallback || function (f) { return setTimeout(f, 60); })(fn, { timeout: 1500 }); }
+  function warmup() {
+    if (!renderer || !scene || !camera) return;
+    try {
+      var C = renderer.compileAsync ? "compileAsync" : "compile";
+      if (!post) makePost();
+      var prev = renderer.getRenderTarget();
+      renderer.setRenderTarget(post.rt); renderer[C](scene, camera);
+      renderer.setRenderTarget(prev); renderer[C](scene, camera);
+      renderer[C](post.scene, post.cam);
+      api.warmed = true;
+    } catch (e) { if (window.console) console.warn("미리 준비 중 문제:", e); }
+  }
+  api.idle = idle;
 
   function v6Extras() {
     var F = window.GM && GM.food;
@@ -1263,16 +1299,16 @@
     var mainUx = main.ux, mainUy = main.uy, toMain = Math.atan2(main.ux, main.uy);
     extra("person_04", sp[0][0] + 26, sp[0][1] + 18, toMain + 2.4, "idle2", { preset: window.MDPeople && MDPeople.CROSS });            // FLOWAY 옆: 팔짱
     var TH = window.MDPeople && MDPeople.THINK;
-    extra("person_06", sp[0][0] - 30, sp[0][1] + 24, toMain - 1.2, "breathidle", { preset: TH });                         // v8: 서서 고민 (턱에 손)
+    extra("person_06", sp[0][0] - 30, sp[0][1] + 24, toMain - 1.2, "standidle", { preset: TH });                         // v8: 서서 고민 (턱에 손)
     extra("person_07", sp[1][0] + 34, sp[1][1] - 20, toMain + 1.9, "idle2", { preset: TH });                              // STAY:GAP 근처: 서서 고민
     extra("person_02", sp[1][0] - 36, sp[1][1] + 22, toMain - 2.0, "holdidle", {});                                      // 무언가 들고 기다림
-    extra("person_01", sp[2][0] - 40, sp[2][1] + 30, toMain + .4, "breathidle", { preset: window.MDPeople && MDPeople.CROSS });            // STREET FOLD 골목 입구: 팔짱
+    extra("person_01", sp[2][0] - 40, sp[2][1] + 30, toMain + .4, "standidle", { preset: window.MDPeople && MDPeople.CROSS });            // STREET FOLD 골목 입구: 팔짱
     if (sp[3]) extra("person_03", sp[3][0] + 30, sp[3][1] + 26, toMain - 2.2, "briefidle", {});                         // 가방 들고 서 있음
-    extra("person_05", sp[2][0] + 34, sp[2][1] - 26, toMain + 2.6, "breathidle", { preset: TH });                         // 노점 근처: 메뉴 보며 고민
-    // 큰길을 달려가는 사람 2명 (달리기 동작, 큰길을 따라 왕복)
+    extra("person_05", sp[2][0] + 34, sp[2][1] - 26, toMain + 2.6, "standidle", { preset: TH });                         // 노점 근처: 메뉴 보며 고민
+    // 큰길을 따라 걸어가는 사람 2명 (큰길을 따라 왕복)
     [[300, -18, 1], [900, 22, -1]].forEach(function (q, i) {
       var r = extra(i ? "person_05" : "person_03", 0, 0, 0, null, {}); if (!r) return;
-      r.runner = { s0: q[0], lat: q[1], dir: q[2], sp: 46 + i * 8 }; r.gait = "run";
+      r.runner = { s0: q[0], lat: q[1], dir: q[2], sp: 15 + i * 2 };   // v9.8: 어색한 달리기 동작 대신 보통 걸음
     });
   }
   var EXTRAS = [];
@@ -1656,7 +1692,7 @@
     var toFM = P(7.4, 0.0).sub(RL.boss.root.position); RL.bossRy = Math.atan2(toFM.x, toFM.z);   // 수레 · FOLD MARK 쪽을 봄
     RL.boss.root.rotation.y = RL.bossRy; poseWalk(RL.boss, 0, 0);
     RL.her = mq({ body: "#F1ECDD", limb: "#E6DFCB", head: "#F7F3E6", joint: "#C9C1AA" }, RIGS.act_her ? "act_her" : "person_05");            // 커플 (걷는 모습이 자연스러운 사람)
-    if (RIGS.person_04) { RL.wait = cloneRig(RIGS.person_04); scene.add(RL.wait.root); RL.wait.root.position.copy(P(-16, -9)); RL.wait.root.rotation.y = faceS + Math.PI + 0.5; poseWalk(RL.wait, 0, 0); RL.wait.pose = "breathidle"; RL.wait.preset = window.MDPeople && MDPeople.CROSS; poseWalk(RL.wait, 0, 0); }   // 팔짱 끼고 기다리는 사람 (실루엣)   // 짝다리 손님: 서 있기만
+    if (RIGS.person_04) { RL.wait = cloneRig(RIGS.person_04); scene.add(RL.wait.root); RL.wait.root.position.copy(P(-16, -9)); RL.wait.root.rotation.y = faceS + Math.PI + 0.5; poseWalk(RL.wait, 0, 0); RL.wait.pose = "standidle"; RL.wait.preset = window.MDPeople && MDPeople.CROSS; poseWalk(RL.wait, 0, 0); }   // 팔짱 끼고 기다리는 사람 (실루엣)   // 짝다리 손님: 서 있기만
     RL.him = mq({ body: "#B9B39F", limb: "#A9A38F", head: "#EFE9D6", joint: "#646661" }, RIGS.act_him ? "act_him" : "person_01");   // 검정 터틀넥
     RL.her.root.visible = RL.him.root.visible = false;
 

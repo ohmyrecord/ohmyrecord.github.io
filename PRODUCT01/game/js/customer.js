@@ -15,7 +15,7 @@
   g.start = function () {
     S = { lives: 5, inv: 0, grp: new T.Group(), spots: [], stage: 0, st: 0, dead: 0, done: false, bodies: [{ x: 0, z: 0, r: .33, avoid: .22 }], found: {}, hits: 0 };
     G.scene.add(S.grp);
-    var sz = G.rand() < .5 ? 122 : -122; S.p = G.Player({ name: "character3", h: 1.64, x: (G.rand() - .5) * 6, z: sz, dir: sz > 0 ? Math.PI : 0, walk: 1.9, run: 4.3, back: 1, turn: 2.5, anims: { idle: "idle", walk: "standardwalk", run: "running", walkSp: 1.35, runSp: 3.5 }, camD: 4.2, camH: 2.6 });
+    var sz = G.rand() < .5 ? 122 : -122; S.p = G.Player({ name: "character3", h: 1.64, x: (G.rand() - .5) * 6, z: sz, dir: sz > 0 ? Math.PI : 0, walk: 1.9, run: 4.3, back: 1, turn: 2.5, anims: { idle: "idle", walk: "standardwalk", run: "standardwalk", walkSp: 1.35, runSp: 1.6 }, camD: 4.2, camH: 2.6 });
     // 손에 든 트레이 + 꼬치
     var tr = S.tray = new T.Group(); var tt = PR.tray(); tt.rotation.y = Math.PI / 2; tr.add(tt); var sk = PR.skewer(1); sk.setCook(1, 0); sk.position.set(0, .03, 0); sk.scale.setScalar(1.25); tr.add(sk); var sk2 = PR.skewer(0); sk2.setCook(1, 0); sk2.position.set(.022, .03, 0); sk2.scale.setScalar(1.25); tr.add(sk2); S.meat = sk.children.slice(2, 8);
     tr.position.set(0, 1.0, .36); tr.scale.setScalar(1.3); S.p.m.root.add(tr);

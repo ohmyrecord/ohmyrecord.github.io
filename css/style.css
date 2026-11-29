@@ -898,3 +898,9 @@ html.is-locked, html.is-locked body { overscroll-behavior: none; }
 .seam-t, .seam-b { height: min(42vh, 380px); }
 .seam-t { background: linear-gradient(180deg, var(--c) 0%, var(--c) 16%, color-mix(in srgb, var(--c) 62%, transparent) 42%, color-mix(in srgb, var(--c) 24%, transparent) 72%, transparent 100%); }
 .seam-b { background: linear-gradient(0deg, var(--c) 0%, var(--c) 16%, color-mix(in srgb, var(--c) 62%, transparent) 42%, color-mix(in srgb, var(--c) 24%, transparent) 72%, transparent 100%); }
+
+/* v9.8 이음 줄이기: 내용을 가리지 않게 — 위·아래 덮개는 영상·3D 가 꽉 찬 장면에만, 짧게 */
+.seam-t, .seam-b { display: none; }
+[data-seam-edge] > .seam-t, [data-seam-edge] > .seam-b { display: block; height: min(16vh, 150px); }
+.seam-gap { height: 14vh; }
+@media (max-width: 768px) { .seam-gap { height: 10vh; } }

@@ -681,6 +681,11 @@
     pointerInside: function () { return SEL.inside; },
     markers: function (pts) { placeMarkers(pts); } }));
   if (!dioOK) SEL.stage.classList.add("no-3d");
+  /* v9.8: 도시 3D 가 준비되면 (한가할 때) 팔각형 판도 미리 만들어 둠 → 내려왔을 때 멈춤 없음 */
+  if (dioOK && DIO.prebuild) (function waitPre() {
+    if (C3D.ok && C3D.modelsReady && C3D.warmed) { (C3D.idle || setTimeout)(function () { DIO.prebuild(); }, 400); return; }
+    setTimeout(waitPre, 500);
+  })();
   // 도시 위 이름표
   var selMarkers = TXT.products.map(function (p, j) {
     var b = doc.createElement("button"); b.type = "button"; b.className = "sel-mk";
