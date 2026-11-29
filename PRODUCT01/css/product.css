@@ -566,3 +566,32 @@ body.pp::after { content: ""; position: fixed; inset: -50%; z-index: 80; pointer
   font-size: clamp(90px, 17vw, 320px); font-weight: 900; letter-spacing: -.06em; color: #F7F3E8; text-shadow: 0 10px 60px rgba(0,0,0,.55); mix-blend-mode: normal; }
 .pp-film.is-key .pp-film-caps { opacity: .25; }
 @media (max-width: 860px) { .pp-chap { display: none; } .pp-v-note { display: none; } .pp-open-t { top: 26vh; } }
+
+/* v9.4 작동 구조 — 빛의 물결 + 가로로 넘어가는 3단계 */
+.pp-flow { position: relative; height: 420vh; background: radial-gradient(120% 90% at 20% 30%, #1d1608 0%, #0d0c09 55%, #070706 100%); }
+.pp-flow-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.pp-flow-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pp-flow-eb { position: absolute; left: var(--pad); top: clamp(84px, 12vh, 120px); z-index: 3; margin: 0; }
+.pp-flow-track { position: absolute; left: 0; top: 0; height: 100%; width: 300%; display: flex; will-change: transform; z-index: 2; pointer-events: none; }
+.pp-flow-stop { position: relative; flex: 0 0 33.3334%; height: 100%; }
+.pp-flow-card { position: absolute; left: 50%; top: var(--y, 40%); transform: translate(-50%, -100%) scale(calc(.94 + .06 * var(--act, 0))); width: min(360px, 78vw); text-align: center;
+  opacity: calc(.18 + .82 * var(--act, 0)); transition: none; color: var(--ntext); }
+.pp-flow-card span { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; letter-spacing: .14em; color: var(--amber); }
+.pp-flow-card span i { font-style: normal; font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(242, 184, 72, .5); letter-spacing: .08em; }
+.pp-flow-card b { display: block; margin: 14px 0 10px; font-size: clamp(28px, 3.4vw, 52px); line-height: 1.05; letter-spacing: -.035em; font-weight: 800;
+  text-shadow: 0 0 calc(30px * var(--act, 0)) rgba(242, 184, 72, .35); }
+.pp-flow-card small { display: block; font-size: clamp(13px, 1.1vw, 16px); color: var(--nsub); }
+.pp-flow-stop.ai .pp-flow-card b { color: var(--amber2); }
+.pp-flow-idx { position: absolute; left: 50%; bottom: clamp(28px, 6vh, 56px); transform: translateX(-50%); z-index: 3; display: flex; gap: clamp(14px, 3vw, 40px); margin: 0; padding: 0; list-style: none; counter-reset: fi; }
+.pp-flow-idx li { counter-increment: fi; font-size: 13px; letter-spacing: .06em; color: rgba(243, 240, 228, .35); display: flex; align-items: center; gap: 8px; transition: color .4s; }
+.pp-flow-idx li::before { content: "0" counter(fi); font-size: 11px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(243, 240, 228, .2); transition: all .4s; }
+.pp-flow-idx li.is-past { color: rgba(243, 240, 228, .6); }
+.pp-flow-idx li.is-on { color: var(--ntext); }
+.pp-flow-idx li.is-on::before { background: var(--amber); border-color: var(--amber); color: #1a1406; box-shadow: 0 0 18px rgba(242, 184, 72, .55); }
+.pp-flow-hint { position: absolute; right: var(--pad); bottom: clamp(28px, 6vh, 56px); z-index: 3; margin: 0; font-size: 12px; letter-spacing: .16em; color: rgba(243, 240, 228, .4); display: flex; align-items: center; gap: 10px; }
+.pp-flow-hint i { width: 34px; height: 1px; background: rgba(243, 240, 228, .4); position: relative; overflow: hidden; }
+.pp-flow-hint i::after { content: ""; position: absolute; inset: 0; background: var(--amber); transform: translateX(-100%); animation: ppFlowHint 1.8s ease-in-out infinite; }
+@keyframes ppFlowHint { to { transform: translateX(100%); } }
+@media (max-width: 768px) { .pp-flow { height: 360vh; } .pp-flow-idx li { font-size: 0; gap: 0; } .pp-flow-hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pp-flow-hint i::after { animation: none; } }
+.pp-flow.night { display: block !important; padding: 0 !important; }

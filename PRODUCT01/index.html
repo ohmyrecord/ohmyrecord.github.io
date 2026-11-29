@@ -206,15 +206,18 @@ if(document.readyState==="complete")off();else window.addEventListener("load",of
     </div>
   </section>
 
-  <!-- v9 작동 구조: 큰 문장 대신 연결도 — 빛 한 점이 입력 → AI → 반응으로 흐름 -->
-  <section class="pp-sys2 night" id="system" data-sec="system">
-    <p class="pp-eyebrow">03 — HOW IT CONNECTS</p>
-    <div class="pp-net" id="ppNet">
-      <svg class="pp-net-l" viewBox="0 0 1000 260" preserveAspectRatio="none" aria-hidden="true"><path id="ppNetP" d="M90 130 C 300 20, 400 240, 500 130 S 760 20, 910 130"/><path class="glow" d="M90 130 C 300 20, 400 240, 500 130 S 760 20, 910 130"/></svg>
-      <i class="pp-net-dot" id="ppNetDot" aria-hidden="true"></i>
-      <div class="pp-node" style="--x:9%"><span>입력</span><b>툭 · 댐</b><small>주먹 한 번, 트레이 한 번</small></div>
-      <div class="pp-node ai" style="--x:50%"><span>AI 판단</span><b>빈자리 · 가는 길</b><small>얼굴·개인 정보는 쓰지 않음</small></div>
-      <div class="pp-node" style="--x:91%"><span>물리적 반응</span><b>인쇄 · 펼침 · 기울임</b><small>판을 올리는 건 사람 손</small></div>
+  <!-- v9.4 작동 구조: 빛 입자가 흐르는 물결 위에서, 스크롤하면 오른쪽으로 3단계(입력 → AI 판단 → 물리적 반응)가 차례로 -->
+  <section class="pp-flow night" id="system" data-sec="system">
+    <div class="pp-flow-pin">
+      <canvas class="pp-flow-cv" id="ppFlowCv" aria-hidden="true"></canvas>
+      <p class="pp-eyebrow pp-flow-eb">03 — HOW IT CONNECTS</p>
+      <div class="pp-flow-track" id="ppFlowTrack">
+        <div class="pp-flow-stop" data-i="0"><div class="pp-flow-card"><span><i>01</i>입력</span><b>툭 · 댐</b><small>주먹 한 번, 트레이 한 번</small></div></div>
+        <div class="pp-flow-stop ai" data-i="1"><div class="pp-flow-card"><span><i>02</i>AI 판단</span><b>빈자리 · 가는 길</b><small>얼굴·개인 정보는 쓰지 않음</small></div></div>
+        <div class="pp-flow-stop" data-i="2"><div class="pp-flow-card"><span><i>03</i>물리적 반응</span><b>인쇄 · 펼침 · 기울임</b><small>판을 올리는 건 사람 손</small></div></div>
+      </div>
+      <ol class="pp-flow-idx" id="ppFlowIdx" aria-hidden="true"><li>입력</li><li>AI 판단</li><li>물리적 반응</li></ol>
+      <p class="pp-flow-hint" aria-hidden="true">스크롤 <i></i></p>
     </div>
   </section>
 

@@ -833,3 +833,23 @@ html.is-locked, html.is-locked body { overscroll-behavior: none; }
   .sel-ctl-sep { width: 1px; height: 22px; margin: 0 3px; }
   .sel-coach { top: 46%; transform: scale(.85); }
 }
+
+/* v9.4 낮/밤 버튼: 크고 눈에 띄게 (진한 바탕 + 빛나는 해/달) · 마우스를 올리면 안내 말풍선 */
+.sel-head2 .sel-night { display: flex; width: max-content; margin-top: 18px; gap: 14px; padding: 12px 26px 12px 14px; font-size: 18px; font-weight: 800; letter-spacing: -.01em;
+  background: #2F312B; color: #FFFDF4; border: 0; box-shadow: 0 14px 30px -14px rgba(47, 49, 43, .7), 0 0 0 0 rgba(242, 217, 75, .55); position: relative; cursor: pointer;
+  animation: selNightPing 2.6s ease-out 1.5s 4; transition: transform .2s var(--ease-out), background .3s, color .3s; }
+.sel-head2 .sel-night i { width: 34px; height: 34px; box-shadow: 0 0 22px rgba(242, 181, 59, .9); }
+.sel-head2 .sel-night:hover { transform: translateY(-2px) scale(1.03); background: #1F201C; border: 0; }
+.sel-head2 .sel-night:active { transform: scale(.97); }
+.sel-head2 .sel-night[aria-pressed="true"] { background: #F2D94B; color: #2F312B; }
+.sel-head2 .sel-night[aria-pressed="true"]:hover { background: #F7E36E; }
+.sel-head2 .sel-night[aria-pressed="true"] i { box-shadow: 0 0 18px rgba(255, 255, 255, .7); }
+.sel-head2 .sel-night::after { content: attr(data-tip); position: absolute; left: calc(100% + 14px); top: 50%; transform: translate(-6px, -50%); white-space: nowrap;
+  padding: 9px 14px; border-radius: 10px; background: #FFFDF4; color: #2F312B; font-size: 14px; font-weight: 700; box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .35);
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+.sel-head2 .sel-night::before { content: ""; position: absolute; left: calc(100% + 8px); top: 50%; width: 12px; height: 12px; background: #FFFDF4; transform: translate(-6px, -50%) rotate(45deg); opacity: 0; transition: opacity .2s, transform .2s; }
+.sel-head2 .sel-night:hover::after, .sel-head2 .sel-night:focus-visible::after { opacity: 1; transform: translate(0, -50%); }
+.sel-head2 .sel-night:hover::before, .sel-head2 .sel-night:focus-visible::before { opacity: 1; transform: translate(0, -50%) rotate(45deg); }
+@keyframes selNightPing { 0% { box-shadow: 0 14px 30px -14px rgba(47, 49, 43, .7), 0 0 0 0 rgba(242, 217, 75, .6); } 100% { box-shadow: 0 14px 30px -14px rgba(47, 49, 43, .7), 0 0 0 18px rgba(242, 217, 75, 0); } }
+@media (max-width: 768px) { .sel-head2 .sel-night { font-size: 15px; padding: 9px 18px 9px 10px; gap: 10px; margin-top: 12px; } .sel-head2 .sel-night i { width: 26px; height: 26px; } .sel-head2 .sel-night::after, .sel-head2 .sel-night::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sel-head2 .sel-night { animation: none; } }

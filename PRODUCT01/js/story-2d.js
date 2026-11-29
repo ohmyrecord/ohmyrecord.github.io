@@ -86,21 +86,7 @@
     }
   })(0);
 
-  /* ---------- 2) 연결도 ---------- */
-  var net = $("#ppNet"), path = $("#ppNetP"), dot = $("#ppNetDot");
-  if (net && path && dot) {
-    var nodes = net.querySelectorAll(".pp-node"), L = path.getTotalLength(), t1 = performance.now();
-    (function loop2(now) {
-      requestAnimationFrame(loop2);
-      var r = net.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
-      var seen = clamp((innerHeight * .85 - r.top) / (innerHeight * .6), 0, 1);
-      net.style.setProperty("--draw", seen.toFixed(3));
-      var k = reduced ? seen : ((now - t1) / 2600) % 1;   // 빛 한 점이 계속 흐름
-      var q = path.getPointAtLength(L * k * seen), vb = path.ownerSVGElement.viewBox.baseVal;
-      dot.style.transform = "translate(" + (q.x / vb.width * r.width).toFixed(1) + "px," + (q.y / vb.height * net.querySelector("svg").clientHeight).toFixed(1) + "px)";
-      nodes.forEach(function (n, i) { var at = [0.0, .5, 1][i]; n.classList.toggle("is-hit", seen > .2 + i * .25 && Math.abs(k - at) < .08); n.classList.toggle("is-in", seen > .1 + i * .25); });
-    })(0);
-  }
+  /* (v9.4: 예전 연결도는 아래 '빛의 물결' 로 바뀜) */
 })();
 
 /* v9.2 저위험 최적화: 첫 화면 배경 영상은 화면 밖에 있을 때 잠시 멈추고, 다시 보이면 이어서 재생 (보이는 동안의 모습은 그대로) */
@@ -113,4 +99,85 @@
       else if (!v.paused) v.pause();
     });
   }, { rootMargin: "200px 0px" }).observe(v);
+})();
+
+
+/* v9.4 작동 구조 — 빛 입자로 된 물결(호박빛) 위를 스크롤로 걸어가며 입력 → AI 판단 → 물리적 반응을 하나씩 보여 줌 */
+(function () {
+  var sec = document.getElementById("system"), cv = document.getElementById("ppFlowCv"), track = document.getElementById("ppFlowTrack");
+  if (!sec || !cv || !track || !cv.getContext) return;
+  var ctx = cv.getContext("2d"), stops = track.querySelectorAll(".pp-flow-stop"), idx = document.querySelectorAll("#ppFlowIdx li");
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var W = 0, H = 0, DPR = 1, N = stops.length, camS = 0, t0 = performance.now(), dust = [], bokeh = [];
+  function size() {
+    DPR = Math.min(window.devicePixelRatio || 1, 1.5); W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    dust = []; for (var i = 0; i < 140; i++) dust.push({ x: Math.random() * W * (N + 1), y: Math.random() * H, r: Math.random() * 1.4 + .3, a: Math.random() * .5 + .15, s: Math.random() * .6 + .2 });
+    bokeh = []; for (var j = 0; j < 9; j++) bokeh.push({ x: Math.random() * W * (N + .5), y: Math.random() * H, r: (Math.random() * .12 + .05) * Math.max(W, H), a: Math.random() * .05 + .025, par: Math.random() * .4 + .25 });
+  }
+  size(); addEventListener("resize", size);
+  // 물결 가운데 선 (월드 x → 화면 y)
+  function cy(x, t) { var u = x / W; return H * .56 + H * .085 * Math.sin(u * 3.1 + t * .22) + H * .05 * Math.sin(u * 7.3 - t * .31 + 1.2) + H * .025 * Math.sin(u * 13.0 + t * .5); }
+  function wid(x, t) { var u = x / W; return H * (.065 + .06 * (.5 + .5 * Math.sin(u * 4.4 - t * .18 + .7))); }
+  var STR = 54;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var r = sec.getBoundingClientRect(); if (r.bottom < -50 || r.top > innerHeight + 50) return;
+    var travel = Math.max(1, sec.offsetHeight - innerHeight), p = Math.min(1, Math.max(0, -r.top / travel));
+    // 0~.08 머무름 → 단계 사이를 부드럽게 넘김 (각 단계에서 잠깐 멈춤)
+    var raw = p * (N - 1), i0 = Math.floor(raw), f = raw - i0; if (i0 >= N - 1) { i0 = N - 1; f = 0; }
+    var ease = f < .22 ? 0 : f > .78 ? 1 : (function (x) { return x * x * (3 - 2 * x); })((f - .22) / .56);
+    var target = (i0 + ease) * W; camS += (target - camS) * (reduced ? 1 : .12);
+    var cam = camS, t = reduced ? 0 : (now - t0) / 1000;
+    track.style.transform = "translate3d(" + (-cam).toFixed(1) + "px,0,0)";
+    var cur = Math.round(cam / W);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+    // 배경 번짐 원 (느린 시차)
+    bokeh.forEach(function (b) { var x = b.x - cam * b.par; x = ((x % (W * 1.6)) + W * 1.6) % (W * 1.6) - W * .3; var g = ctx.createRadialGradient(x, b.y, 0, x, b.y, b.r); g.addColorStop(0, "rgba(242,184,72," + b.a + ")"); g.addColorStop(1, "rgba(242,184,72,0)"); ctx.fillStyle = g; ctx.fillRect(x - b.r, b.y - b.r, b.r * 2, b.r * 2); });
+    ctx.globalCompositeOperation = "lighter";
+    // 먼지 입자
+    dust.forEach(function (d) { var x = d.x - cam * .6 + Math.sin(t * d.s + d.y) * 6; x = ((x % (W * 1.2)) + W * 1.2) % (W * 1.2) - W * .1; ctx.fillStyle = "rgba(255,226,160," + (d.a * (.6 + .4 * Math.sin(t * 1.3 + d.x))).toFixed(3) + ")"; ctx.fillRect(x, d.y, d.r, d.r); });
+    // 빛 입자 물결: 여러 가닥이 비틀리며 흐름
+    var step = W < 700 ? 7 : 5;
+    for (var sx = -20; sx < W + 20; sx += step) {
+      var wx = sx + cam, c = cy(wx, t), w = wid(wx, t), tw = wx / W * 5.2 + t * .45, hue = Math.min(1, Math.max(0, (wx / W) / (N - .2)));
+      var R = 242 + 13 * hue | 0, G = 176 + 60 * hue | 0, B = 72 + 120 * hue | 0;
+      for (var j = 0; j < STR; j++) {
+        var k = j / (STR - 1) - .5, ph = tw + k * 1.9, off = k * w * 2 * Math.cos(ph), dep = .5 + .5 * Math.sin(ph);
+        var y = c + off + Math.sin(wx * .02 + j) * 1.2;
+        var a = (.13 + .62 * dep) * (1 - Math.abs(k) * 1.05);
+        if (a <= .02) continue;
+        ctx.fillStyle = "rgba(" + R + "," + G + "," + B + "," + a.toFixed(3) + ")";
+        var sz = .7 + dep * 1.1; ctx.fillRect(sx + (j % 3) * 1.3, y, sz, sz);
+      }
+    }
+    // 물결 위에 떠 있는 작은 빛 방울들
+    for (var bi = Math.floor((cam - W * .2) / (W * .13)); bi * W * .13 < cam + W * 1.2; bi++) {
+      var bx = bi * W * .13 + (Math.sin(bi * 12.9) * .5 + .5) * W * .08, bw = wid(bx, t), byy = cy(bx, t) + Math.sin(bi * 7.7 + t * .4) * bw * 1.4;
+      var br = 3 + (Math.sin(bi * 3.3) * .5 + .5) * 5, gb = ctx.createRadialGradient(bx - cam, byy, 0, bx - cam, byy, br * 2.4);
+      gb.addColorStop(0, "rgba(255,236,190,.55)"); gb.addColorStop(.4, "rgba(255,226,160,.25)"); gb.addColorStop(1, "rgba(255,226,160,0)");
+      ctx.fillStyle = gb; ctx.beginPath(); ctx.arc(bx - cam, byy, br * 2.4, 0, 6.283); ctx.fill();
+    }
+    // 신호: 물결을 따라 흐르는 빛 한 점 (현재 단계까지)
+    var head = Math.min(cam + W * .5 + 0, (N - .5) * W);
+    for (var q = 0; q < 40; q++) { var hx = head - q * 7, hy = cy(hx, t), al = (1 - q / 40) * .5; ctx.fillStyle = "rgba(255,230,170," + al.toFixed(3) + ")"; ctx.beginPath(); ctx.arc(hx - cam, hy, 2.4 - q * .04, 0, 6.283); ctx.fill(); }
+    ctx.globalCompositeOperation = "source-over";
+    // 단계 표시: 고리 + 위로 올라간 줄 + 점
+    for (var s = 0; s < N; s++) {
+      var X = (s + .5) * W, x0 = X - cam; if (x0 < -200 || x0 > W + 200) continue;
+      var Y = cy(X, t), act = Math.max(0, 1 - Math.abs(cam - s * W) / (W * .6)), R1 = Math.min(W, H) * (.055 + .02 * act);
+      ctx.strokeStyle = "rgba(255,236,190," + (.25 + .55 * act).toFixed(3) + ")"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x0, Y, R1, 0, 6.283); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,236,190," + (.12 + .25 * act).toFixed(3) + ")";
+      ctx.beginPath(); ctx.ellipse(x0 + 4, Y + 3, R1 * 1.13, R1 * 1.08, .3 + t * .1, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = "rgba(255,240,205," + (.5 + .5 * act).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(x0, Y, 3.2, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = "rgba(255,236,190," + (.2 + .5 * act).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(x0, Y, 8, 0, 6.283); ctx.stroke();
+      var top = Y - R1 - H * .06; ctx.beginPath(); ctx.moveTo(x0, Y - 8); ctx.lineTo(x0, top); ctx.stroke();
+      ctx.fillStyle = "rgba(255,240,205," + (.4 + .6 * act).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(x0, top, 3, 0, 6.283); ctx.fill();
+      stops[s].style.setProperty("--y", (top - 18).toFixed(1) + "px"); stops[s].style.setProperty("--act", act.toFixed(3));
+      stops[s].classList.toggle("is-on", act > .5);
+    }
+    idx.forEach(function (li, k) { li.classList.toggle("is-on", k === cur); li.classList.toggle("is-past", k < cur); });
+  }
+  requestAnimationFrame(frame);
 })();
