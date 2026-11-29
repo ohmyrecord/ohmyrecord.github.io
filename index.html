@@ -128,7 +128,15 @@
         <button type="button" class="sel-night" id="sNight" aria-pressed="false" data-tip="눌러서 낮과 밤의 명동을 바꿔 보세요"><i aria-hidden="true"></i><span>밤으로 보기</span></button>
       </header>
       <!-- v9.2 조작 안내: 돌리기 · 확대 · 낮/밤 을 눈에 보이게 -->
-      <div class="sel-coach" id="sCoach" aria-hidden="true">
+      <!-- v9.5 확대 안내: 마우스 휠을 굴리는 손짓 + 돋보기 -->
+      <div class="sel-coach zoom" aria-hidden="true">
+        <div class="sel-coach-zm">
+          <svg class="mouse" viewBox="0 0 40 60" width="40" height="60"><rect x="2" y="2" width="36" height="56" rx="18" fill="#FFFDF4" stroke="#2F312B" stroke-width="2.4"/><line x1="20" y1="2" x2="20" y2="22" stroke="#2F312B" stroke-width="2"/><rect class="wheel" x="16.5" y="9" width="7" height="11" rx="3.5" fill="#F2B53B" stroke="#2F312B" stroke-width="1.6"/></svg>
+          <svg class="mag" viewBox="0 0 48 48" width="58" height="58"><circle cx="20" cy="20" r="14" fill="rgba(255,253,244,.92)" stroke="#2F312B" stroke-width="3"/><path d="M30.5 30.5 43 43" stroke="#2F312B" stroke-width="5" stroke-linecap="round"/><path d="M20 13v14M13 20h14" stroke="#E3A21A" stroke-width="3.2" stroke-linecap="round"/></svg>
+        </div>
+        <p><span class="pc">마우스 휠을 굴려 도시를 확대해 보세요</span><span class="mo">아래 + 버튼으로 확대해 보세요</span></p>
+      </div>
+      <div class="sel-coach rot" id="sCoach" aria-hidden="true">
         <div class="sel-coach-hand"><svg viewBox="0 0 48 48" width="44" height="44"><path d="M19 26V11a3 3 0 0 1 6 0v11l1-.2V9a3 3 0 0 1 6 0v13l1 .1V12a3 3 0 0 1 6 0v17c0 8-5 13-12 13h-1c-4.5 0-7.4-2-9.6-5.4L10 28.6a3 3 0 0 1 5-3.3z" fill="#FFFDF4" stroke="#2F312B" stroke-width="2" stroke-linejoin="round"/></svg></div>
         <div class="sel-coach-arc"></div>
         <p>끌어서 돌려 보세요</p>

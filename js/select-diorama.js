@@ -526,7 +526,7 @@
       if (drag) {
         var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
         if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true;
-        S.yaw -= dx * .0052; S.vyaw = -dx * .0052; if (drag.moved) S.used = true; S.pitch = clamp(S.pitch + dy * .003, .42, 1.18);
+        S.yaw -= dx * .0052; S.vyaw = -dx * .0052; if (drag.moved) { S.used = true; S.usedRot = true; } S.pitch = clamp(S.pitch + dy * .003, .42, 1.18);
         el.style.cursor = "grabbing"; return;
       }
       var j = pickNear(e.clientX, e.clientY); O.hover(j, "map"); el.style.cursor = j >= 0 ? "pointer" : "grab";
@@ -542,7 +542,7 @@
       var d = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       var next = clamp(S.distT * Math.exp(d * .0011), 16, S.fitDist);
       if (d > 0 && S.distT >= S.fitDist - .01) return;   // 다 줄인 상태에서 더 내리면 → 평소처럼 페이지가 내려감
-      e.preventDefault(); S.distT = next; S.userZoom = true; S.used = true;
+      e.preventDefault(); S.distT = next; S.userZoom = true; S.used = true; S.usedZoom = true;
       // 확대할수록 마우스가 가리키는 곳으로 조금씩 다가감
       if (d < 0) { var hp = hitP.clone(); S.ttx = clamp(lerp(S.ttx || 0, hp.x * .6, .18), -10, 10); S.ttz = clamp(lerp(S.ttz || 0, hp.z * .6, .18), -10, 10); }
       else if (next > S.fitDist * .75) { S.ttx = lerp(S.ttx || 0, 0, .25); S.ttz = lerp(S.ttz || 0, 0, .25); }
@@ -564,8 +564,8 @@
   api.isNight = function () { return S.night; };
   /* v9.2 조작 버튼용: 돌리기 · 확대/축소 · 낮/밤 */
   api.ready = function () { return !!(S.risen && S.mode === "overview" && !S.swapping); };
-  api.rotateBy = function (d) { if (!api.ready()) return; S.vyaw += d; S.used = true; };
-  api.zoomBy = function (f) { if (!api.ready()) return; S.distT = clamp(S.distT * f, 16, S.fitDist); S.userZoom = S.distT < S.fitDist - .01; if (!S.userZoom) { S.ttx = 0; S.ttz = 0; } S.used = true; };
+  api.rotateBy = function (d) { if (!api.ready()) return; S.vyaw += d; S.used = true; S.usedRot = true; };
+  api.zoomBy = function (f) { if (!api.ready()) return; S.distT = clamp(S.distT * f, 16, S.fitDist); S.userZoom = S.distT < S.fitDist - .01; if (!S.userZoom) { S.ttx = 0; S.ttz = 0; } S.used = true; S.usedZoom = true; };
   api.toggleNight = function () { toggleNight(); S.used = true; };
 
   /* ---------- 제품으로 다가가기 / 돌아오기 ---------- */
@@ -587,7 +587,7 @@
     S.inView = stageRect.bottom > 0 && stageRect.top < vh;
     if (!S.inView) return;
     if (!S.built) { build(); }
-    var stg = $("sStage"); if (stg) { var rd = api.ready(); if (rd !== S._rd) { S._rd = rd; stg.classList.toggle("is-risen", rd); } if (S.used && !S._usedC) { S._usedC = true; stg.classList.add("is-used"); } }
+    var stg = $("sStage"); if (stg) { var rd = api.ready(); if (rd !== S._rd) { S._rd = rd; stg.classList.toggle("is-risen", rd); } if (S.usedRot && !S._ur) { S._ur = true; stg.classList.add("is-used-rot"); } if (S.usedZoom && !S._uz) { S._uz = true; stg.classList.add("is-used-zoom"); } if (S.used && !S._usedC) { S._usedC = true; stg.classList.add("is-used"); } }
     tryRealModels();
     S.tLive += dt;
     /* v9.1 솟기 · 들어가기 — 하나의 값(S.lvl: 0 = 모두 땅속, 1 = 모두 솟음)만 시간에 따라 부드럽게 움직임
