@@ -904,3 +904,22 @@ html.is-locked, html.is-locked body { overscroll-behavior: none; }
 [data-seam-edge] > .seam-t, [data-seam-edge] > .seam-b { display: block; height: min(16vh, 150px); }
 .seam-gap { height: 14vh; }
 @media (max-width: 768px) { .seam-gap { height: 10vh; } }
+/* v9.18 팀원 수정: 모바일 제품 버튼 2줄 · 말풍선 화면 안 */
+
+@media (max-width: 768px) {
+  .sel-dock { overflow: visible; padding: 4px; }
+  .sel-dock .sel-items {
+    width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px; scroll-snap-type: none;
+  }
+  .sel-dock .sel-item {
+    width: 100%; min-height: 44px; padding: 4px; align-items: center;
+    justify-content: center; gap: 5px; font-size: clamp(12px, 3.3vw, 16px);
+  }
+  .sel-dock .si-no { font-size: 11px; }
+  .sel-ctl { bottom: calc(4vh + 110px); }
+  .sel-pop { bottom: calc(4vh + 170px); }
+}
+
+.sel-pop { box-sizing: border-box; max-width: calc(100% - 24px); }
+.sel-pop::after { left: var(--tip-x, 50%); }

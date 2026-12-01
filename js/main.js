@@ -92,7 +92,7 @@
   TXT.products.forEach(function (p, i) {
     var a = doc.createElement("a");
     a.className = "card rv"; a.href = p.page; a.style.setProperty("--i", i);   // v9.2: 배경은 아이보리 하나로 (CSS)
-    var img = doc.createElement("img"); img.src = p.card; img.alt = p.name; img.loading = "lazy";
+    var img = doc.createElement("img"); img.src = p.gridImage || p.card; img.alt = p.name; img.loading = "lazy";
     var info = doc.createElement("div"); info.className = "card-info";
     var no = doc.createElement("div"); no.className = "card-no"; no.textContent = p.no;
     var nm = doc.createElement("div"); nm.className = "card-name";
@@ -720,14 +720,26 @@
   var POP = { el: $("sPop"), no: $("sPopNo"), name: $("sPopName"), line: $("sPopLine"), go: $("sPopGo") };
   if (POP.go) POP.go.addEventListener("click", function () { selGo(POP.j >= 0 ? POP.j : 0); });
   if (POP.el) { POP.el.addEventListener("pointerenter", function () { clearTimeout(hotTimer); }); POP.el.addEventListener("pointerleave", hotOut); }
+  function positionProductPopup(j) {
+    var item = selItems[j].getBoundingClientRect();
+    var stage = SEL.stage.getBoundingClientRect();
+    var anchor = item.left + item.width / 2 - stage.left;
+    var half = POP.el.offsetWidth / 2;
+    var center = Math.max(half + 12, Math.min(anchor, SEL.stage.clientWidth - half - 12));
+    POP.el.style.left = center + "px";
+    var tip = Math.max(18, Math.min(2 * half - 18, anchor - center + half));
+    POP.el.style.setProperty("--tip-x", tip + "px");
+  }
+  window.addEventListener("resize", function () {
+    if (POP.el && SEL.hot >= 0) positionProductPopup(SEL.hot);
+  });
   function selHot(j) {
     SEL.hot = j;
     selMarkers.forEach(function (m, k) { m.classList.toggle("is-hot", k === j); });
     selItems.forEach(function (m, k) { m.classList.toggle("is-hot", k === j); });
     if (POP.el && j >= 0) {
       POP.j = j; var p = TXT.products[j]; POP.no.textContent = p.no + " · " + WHERE[j]; POP.name.textContent = p.name; POP.line.textContent = p.line;
-      var ir = selItems[j].getBoundingClientRect(), sr = SEL.stage.getBoundingClientRect();
-      POP.el.style.left = (ir.left - sr.left + ir.width / 2) + "px";
+      positionProductPopup(j);
     }
     if (POP.el) POP.el.classList.toggle("is-on", j >= 0 && SEL.mode === "overview");
     if (dioOK) DIO.setHot(SEL.mode === "overview" ? j : -1);

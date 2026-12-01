@@ -111,7 +111,8 @@ window.MD_CONTENT = {
       act: "AR 로 길을 띄우고, 겉면 LED 로 '작업 중'을 알린다",
       useImg: "",
       card: "./assets/images/products/naviar.webp",
-      model: "naviar",
+      gridImage: "./assets/images/products/naviar-grid.webp",
+      model: "naviar_card",
       page: "./PRODUCT04/index.html"
     }
   ],

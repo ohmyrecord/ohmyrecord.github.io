@@ -619,7 +619,7 @@
      ========================================================= */
   var MODEL_NAMES = ["01_bld", "02_bld", "03_bld", "04_bld", "sign_01", "sign_02", "sign_03", "sign_04", "sign_05", "sign_06",
                      "streetfold", "foldmark", "sticker", "kit_street", "tower",
-                     "floway", "staygap_motion_v7", "naviar"];   // v4.5 팀원 제품
+                     "floway", "staygap_motion_v7", "naviar", "naviar_card"];   // v4.5 팀원 제품
   if (window.MD_LITE) MODEL_NAMES = MODEL_NAMES.filter(function (n) { return /bld|sign|streetfold|kit_street|floway|staygap_motion_v7|naviar/.test(n); });   // 휴대폰용: 가볍게
   var MD = {}, MODELS_PARSED = false, loadStarted = false;
   // 사람: 게임과 같은 Mixamo 뼈대 모델 (짙은 실루엣으로) — 예전 이름(person_01 ...)에 연결
@@ -2030,19 +2030,21 @@
     var transform = new T.Matrix4().multiplyMatrices(inv, re.mesh.matrixWorld);
     var p = new T.Vector3(), forward = new T.Vector3(0,0,1).applyQuaternion(pole.quaternion);
     var k = seatScale;
-    var front = hz + .014*k + .018, push = 0;
+    var front = hz + .014*k + lerp(.018, .003, sstep(.80, 1, seatedWeight)), push = 0;
     var count = re.mesh.geometry.attributes.position.count;
+    var settle = sstep(.82, 1, seatedWeight), rear = Infinity;
     // The backrest is a solid obstacle even where the person's clothing has holes.
     for (var i=0;i<count;i++) {
       re.mesh.getVertexPosition(i,p).applyMatrix4(transform).multiplyScalar(1/M);
       if (p.y > hy-.04 && p.y < hy+.375*k && Math.abs(p.x)<.24)
-        push=Math.max(push,front-p.z);
+        { push=Math.max(push,front-p.z); rear=Math.min(rear,p.z); }
     }
-    if (push>0) re.root.position.addScaledVector(forward,push*M);
+    if (Number.isFinite(rear)) push=lerp(push,front-rear,settle);
+    re.root.position.addScaledVector(forward,push*M);
     if (seatedWeight > 0 && upperAngle > .1) {
       re.root.updateMatrixWorld(true);
       transform.multiplyMatrices(inv,re.mesh.matrixWorld);
-      var sn=Math.sin(upperAngle), cs=Math.cos(upperAngle), lift=0;
+      var sn=Math.sin(upperAngle), cs=Math.cos(upperAngle), lift=0, contact=-Infinity;
       var bind=re.mesh.geometry.attributes.position;
       for (var j=0;j<count;j++) {
         // Upper legs, pelvis and clothes; shins must remain below the seat.
@@ -2052,8 +2054,11 @@
         if(Math.abs(p.x)>.24 || p.z<hz-.02 || p.z>hz+.28*k*sn+.015)continue;
         var distance=(p.y-hy)*sn+(p.z-hz)*cs;
         lift=Math.max(lift,.010*k+.003-distance);
+        if(Math.abs(p.x)<.15 && p.z>=hz+.025 && p.z<=hz+.28*k*sn-.015)
+          contact=Math.max(contact,.010*k-distance);
       }
-      if(lift>0){re.root.position.y+=lift*sn*M;re.root.position.addScaledVector(forward,lift*cs*M);}
+      if(Number.isFinite(contact)) lift=lerp(lift,contact,settle);
+      if(lift!==0){re.root.position.y+=lift*sn*M;re.root.position.addScaledVector(forward,lift*cs*M);}
     }
     // Below the cushion, trousers, calves and hands must stay outside the
     // entire swept triangle, including its front hinge and diagonal brace.
@@ -2071,7 +2076,7 @@
         boundary=hz+Math.min(lipZ-hz,(hy+.016-p.y)*sin/cos);
       advance=Math.max(advance,boundary+clearance-p.z);
     }
-    re.root.position.addScaledVector(forward,advance*M);
+    re.root.position.addScaledVector(forward,advance*M*(1-settle));
     re.root.updateMatrixWorld(true);
   }
 
@@ -2117,11 +2122,18 @@
       re.root.position.copy(from1).lerp(stand1, wk1);
       // Pelvis stays in front of the backrest and above the seat, never inside the panel.
       if (sit > 0) re.root.position.addScaledVector(f1, (.18 * Math.sin(upperAngle) - .16) * M * sstep(.27,.35,u));
+      re.root.position.addScaledVector(f1, -.085 * M * sstep(.80, 1, sit));
       re.root.rotation.set(-0.1 * lean, wk1 < 1 ? Math.atan2(s1.x, s1.z) : ry1, 0);
       poseWalk(re, wk1 * 18, wk1 < 1 ? 1 : 0);
       var press1 = Math.max(sstep(.23,.25,u)*(1-sstep(.27,.29,u)),sstep(.50,.52,u)*(1-sstep(.55,.57,u)));
       re.b.armR.rotation.x = 0.35 * press1; re.b.elbR.rotation.x = -0.4 * press1;
       if (sit > 0) { re.b.legL.rotation.x = -1.45 * sit; re.b.legR.rotation.x = -1.4 * sit; re.b.kneeL.rotation.x = 1.45 * sit; re.b.kneeR.rotation.x = 1.4 * sit; re.root.position.y += ((hingeY - .18 * Math.cos(upperAngle) + .115) * M - re.hipY) * sstep(.27,.35,u); }
+      // Bring both forearms forward as the seat unfolds.
+      var lapWeight = sstep(.15, .88, sit);
+      re.b.armL.rotation.x -= .22 * lapWeight;
+      re.b.armR.rotation.x -= .22 * lapWeight;
+      re.b.elbL.rotation.x -= .70 * lapWeight;
+      re.b.elbR.rotation.x -= .70 * lapWeight;
       if (wk1 > .80) resolveStayGapContact(re, Pg, upperAngle, sit, hingeY, hingeZ);
       var cp1 = b1.clone().addScaledVector(s1, 2.6 * M).addScaledVector(f1, 1.9 * M); cp1.y = 1.85 * M;
       var cl1 = b1.clone().addScaledVector(f1, 0.35 * M); cl1.y = 1.05 * M;
