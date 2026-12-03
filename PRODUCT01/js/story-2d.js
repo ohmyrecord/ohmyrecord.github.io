@@ -106,6 +106,7 @@
 (function () {
   var sec = document.getElementById("system"), cv = document.getElementById("ppFlowCv"), track = document.getElementById("ppFlowTrack");
   if (!sec || !cv || !track || !cv.getContext) return;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   var ctx = cv.getContext("2d"), stops = track.querySelectorAll(".pp-flow-stop"), idx = document.querySelectorAll("#ppFlowIdx li");
   var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var W = 0, H = 0, DPR = 1, N = stops.length, camS = 0, t0 = performance.now(), dust = [], bokeh = [];
@@ -136,6 +137,32 @@
     for (var i = o.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, q = o[i]; o[i] = o[j]; o[j] = q; }   // 섞어야 모양이 바뀔 때 점들이 흩어졌다 모임
     return o;
   }
+  /* v10 FOLD MARK 실제 치수 (도면 14-1, mm): 길이 168 · 폭 110 · 뒤 높이 50 · 앞 끝 30
+     차콜 뚜껑은 윗면 0~58 / 바닥 0~10 의 비스듬한 이음선, 스티커 틈은 x=66 (폭 60), 스티커는 50° 로 앞쪽 위로,
+     주먹 홈 82×66 (가운데 x≈100), 호박색 띠는 높이 15 에서 둥근 코를 따라 옆면까지 */
+  var FMH = [[0, 50], [58, 50], [68, 48.6], [80, 45.2], [95, 40.6], [110, 36.6], [130, 32.2], [146, 30.2], [158, 29.8], [164, 28.4], [167, 25], [168, 20]];
+  function fmTop(x) { for (var i = 1; i < FMH.length; i++) if (x <= FMH[i][0]) { var a = FMH[i - 1], b = FMH[i], u = (x - a[0]) / (b[0] - a[0]); u = u * u * (3 - 2 * u); return a[1] + (b[1] - a[1]) * u; } return 20; }
+  function fmHW(x) { if (x < 6) return 49 + Math.sqrt(Math.max(0, 36 - (6 - x) * (6 - x))); if (x < 58) return 55; if (x < 143) return 55 - (x - 58) / 85 * 10; return 45 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 143) / 25, 2))); }
+  function FU(x, y, z) { return { x: (x - 84) / 84, y: y / 84 - .42, z: z / 84 }; }
+  var SDX = Math.cos(50 * Math.PI / 180), SDY = Math.sin(50 * Math.PI / 180);
+  function kidney(th) { return 1 - .22 * Math.exp(-Math.pow(th - 4.0, 2) / .22); }
+  function fmLines() {   // 고정된 선들 (몸체 · 뚜껑 · 틈 · 홈 · 빛 띠) — mm 좌표 배열
+    var L = { body: [], lid: [], slot: [], pad: [], band: [] }, xs = [], i;
+    for (i = 0; i <= 40; i++) xs.push(Math.pow(i / 40, 1.15) * 168);
+    var top = [], bot = [];
+    xs.forEach(function (x) { top.push([x, fmTop(x), fmHW(x)]); bot.push([x, 1, fmHW(x)]); });
+    for (i = xs.length - 1; i >= 0; i--) { top.push([xs[i], fmTop(xs[i]), -fmHW(xs[i])]); bot.push([xs[i], 1, -fmHW(xs[i])]); }
+    top.push(top[0]); bot.push(bot[0]);
+    L.body.push(top, bot, [[1, 1, 54], [1, 49, 54]], [[1, 1, -54], [1, 49, -54]], [[168, 1, 0], [168, 20, 0]]);
+    var mid = []; for (i = 0; i <= 30; i++) { var x = 58 + i / 30 * 110; mid.push([x, fmTop(x), 0]); } L.body.push(mid);
+    [1, -1].forEach(function (sd) { L.lid.push([[58, 50, sd * 55], [10, 1, sd * 55]]); });
+    L.lid.push([[58, 50, 55], [58, 50, -55]]);
+    L.slot.push([[66, 50.4, 30], [66, 50.4, -30]]);
+    var rim = []; for (i = 0; i <= 48; i++) { var th = i / 48 * 6.2832, r = kidney(th), px = 100 + 41 * r * Math.cos(th), pz = 33 * r * Math.sin(th); rim.push([px, fmTop(px) + .6, pz]); } L.pad.push(rim);
+    var band = []; for (i = 0; i <= 40; i++) { var ph = -1.5708 + i / 40 * 3.1416, bx = 140 + 27.6 * Math.cos(ph), bz = 47 * Math.sin(ph) * 1.03; band.push([bx, 15, bz]); } L.band.push(band);
+    return L;
+  }
+  var FML = fmLines();
   function shapes() {
     NP = W < 700 ? 900 : 1500;
     var boxEdge = function (o, x0, x1, y0, y1, z0, z1, part, fill) {   // 상자 모서리(드론쇼 윤곽) + 조금의 면
@@ -145,13 +172,16 @@
       else if (e < 8) o.push({ x: X[e & 1], y: y0 + (y1 - y0) * u, z: Z[(e >> 1) & 1], p: part });
       else o.push({ x: X[e & 1], y: Y[(e >> 1) & 1], z: z0 + (z1 - z0) * u, p: part });
     };
-    // 0 툭·댐 — FOLD MARK 몸체(점 윤곽) 위 홈을 '툭' → 빛이 물결처럼 퍼지고 스티커가 비스듬히 올라옴
+    // 0 툭·댐 — FOLD MARK 실제 모양: 점은 윤곽선 위에만 (선과 함께 또렷하게), 주먹이 홈을 툭 → 띠에 빛 → 스티커가 50° 로 올라옴
+    var onLines = function (list, part, o) { var ln = list[(Math.random() * list.length) | 0], j = (Math.random() * (ln.length - 1)) | 0, u = Math.random(), A = ln[j], B = ln[j + 1], q = FU(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, A[2] + (B[2] - A[2]) * u); q.p = part; o.push(q); };
     SH[0] = build([
-      [34, function (o) { boxEdge(o, -1.0, 1.0, -.55, .05, -.6, .6, "D", .3); }],
-      [26, function (o) { var x = rr(-.15, .95), z = rr(-.24, .24); o.push({ x: x, y: .05 - .07 * (1 - Math.abs(z) / .24), z: z, p: "P" }); }],
-      [14, function (o) { var r = 1.5 * Math.sqrt(Math.random()), a = rr(0, 6.2832); o.push({ x: .4 + r * Math.cos(a), y: -.56, z: r * Math.sin(a) * .8, p: "R" }); }],
-      [5, function (o) { ell(o, .45, .9, 0, .07, .07, .07, "T"); }],
-      [9, function (o) { o.push({ x: -.6 + rr(-.03, .03), y: .06, z: rr(-.26, .26), p: "S", u: Math.random() }); }]
+      [40, function (o) { onLines(FML.body, "D", o); }],
+      [8, function (o) { onLines(FML.lid, "LD", o); }],
+      [12, function (o) { onLines(FML.pad, "P", o); }],
+      [12, function (o) { onLines(FML.band, "L", o); }],
+      [14, function (o) { o.push({ x: 0, y: 0, z: 0, p: "S", u: Math.random(), w: rr(-29, 29) }); }],
+      [6, function (o) { o.push({ x: 0, y: 0, z: 0, p: "T", u: rr(-1, 1), v: rr(-1, 1), w: rr(-1, 1) }); }],
+      [8, function (o) { o.push({ x: 0, y: 0, z: 0, p: "R", a: rr(0, 6.2832), r: Math.random() }); }]
     ]);
     // 1 빈자리·가는 길 — 점으로 된 작은 골목 지도: 노점에서 훑어보는 빛이 퍼지고, 빈 테이블을 찾아 길이 그려짐
     SH[1] = build([
@@ -173,32 +203,50 @@
     ]);
     DLY = []; for (var i = 0; i < NP; i++) DLY.push(Math.random() * .42);
   }
+  // v10 툭·댐 한 번의 흐름: 0~.35 주먹이 50° 로 내려와 홈을 툭 → 홈 번쩍 · 물결 → 띠 켜짐 → .5~1.1 스티커가 같은 50° 로 올라옴 → 머무름 → 뽑혀 나감
+  function st0(t, a) {
+    var cyc = a < 3.2 ? a : ((t * .32) % 3.2), hit = .35, R = { cyc: cyc, flash: 0, band: .15, L: 0, bo: 0, sOn: 1, fist: null, rip: 0 };
+    var c = [100, fmTop(100) + 2];
+    if (cyc < hit + .35) { var d = cyc < hit ? 1 - cyc / hit : Math.min(1, (cyc - hit) / .35) * .55, e = d * d * (3 - 2 * d) * 70; R.fist = [c[0] + SDX * e + 12, c[1] + SDY * e + 9]; }
+    var ag = cyc - hit;
+    if (ag > 0) { R.flash = Math.max(0, 1 - ag / .5); R.rip = ag / .9; R.band = ag < 2.4 ? Math.min(1, ag / .15) : Math.max(.15, 1 - (ag - 2.4) / .4); }
+    var sa = cyc - hit - .15;
+    if (sa > 0) { var gr = Math.min(1, sa / .6); R.L = 48 * gr * (2 - gr); if (sa > 2.1) { var pull = Math.min(1, (sa - 2.1) / .5); R.sOn = 1 - pull; R.bo = pull * 34; } }
+    return R;
+  }
+  // v10 빈자리·가는 길: 누르면 1초 안에 훑기 → 길 → 도착 표시까지 한 번에 (원래 단위 jp: 훑기 0~1.3, 길 1.2~2.6)
+  function st1(t, a) { if (a < 6) return Math.min(3.4, a * 3.0); return Math.min(3.4, ((t * .55) % 4.2) * 1.6); }
+  // 인쇄·펼침: 판이 내려와 펼쳐짐(0~.8) → 머무름 → 손이 다가가 받쳐 올림(1.9~3.6)
+  function st2(t, a) {
+    var cy2 = a < 4 ? a : (t * .25 % 1) * 4, ang;
+    if (cy2 < .8) ang = cy2 / .8; else if (cy2 < 2.2) ang = 1; else if (cy2 < 3.3) ang = 1 - (cy2 - 2.2) / 1.1; else ang = 0;
+    ang = ang * ang * (3 - 2 * ang); var th = ang * 1.5708;
+    var reach = cy2 > 1.9 && cy2 < 3.6 ? Math.min(1, (cy2 - 1.9) / .3) * (cy2 > 3.3 ? 1 - (cy2 - 3.3) / .3 : 1) : 0;
+    var ex = .48, ey = -.1 + .75 * Math.cos(th) - .22, ez = -.29 + .75 * Math.sin(th) + .02;
+    return { ang: ang, off: [(ex + .62) * reach, (ey - .05) * reach, (ez - .5) * reach] };
+  }
   // 단계별 움직임 (시간 t, 누른 뒤 지난 시간 a)
   function animPoint(k, q, t, a, out) {
     var x = q.x, y = q.y, z = q.z, b = 0;
     if (k === 0) {
-      var cyc = a < 1.4 ? a : ((t * .42) % 1.9), hit = .16;
-      if (q.p === "T") { var drop = Math.min(1, cyc / hit); y += -.82 * drop * drop; if (cyc > hit) { var sq = Math.max(0, 1 - (cyc - hit) / .25); y = .08 + (q.y - .9) * .35; x = .45 + (q.x - .45) * (1 + sq * 1.4); z = q.z * (1 + sq * 1.4); b = sq; if (cyc > hit + .3) b = -1; } else b = .6; }
-      if (q.p === "P") { var age0 = cyc - hit; b = age0 > 0 && age0 < .5 ? (1 - age0 / .5) * .7 : .12; }
-      if (q.p === "R") { var d = Math.sqrt((x - .4) * (x - .4) + z * z / .64), age = cyc - hit; if (age > 0 && age < 1.3) { var w = age * 1.3; b = Math.max(0, 1 - Math.abs(d - w) / .1) * (1 - age / 1.3); y += b * .05; } else b = 0; }
-      if (q.p === "S") { var sa = cyc - hit - .15; if (sa > 0 && sa < 1.5) { var e = Math.min(1, sa / .6), L = (1 - q.u) * .7 * e; x = -.6 - L * Math.cos(.87); y = .06 + L * Math.sin(.87); b = .55 * (1 - Math.max(0, sa - 1.1) / .4); } else b = -1; }
+      var S0 = st0(t, a);
+      if (q.p === "P") b = S0.flash * .9 + .05;
+      if (q.p === "L") b = S0.band * .9 - .1;
+      if (q.p === "LD") b = -.15;
+      if (q.p === "S") { if (S0.L <= .5) b = -1; else { var Ls = S0.bo + q.u * S0.L, sp = FU(66 + SDX * Ls, 50.5 + SDY * Ls, q.w); x = sp.x; y = sp.y; z = sp.z; b = .55 * S0.sOn; } }
+      if (q.p === "T") { var tp = S0.fist; if (!tp) b = -1; else { var fp = FU(tp[0] + q.u * 9, tp[1] + q.v * 9, q.w * 11); x = fp.x; y = fp.y; z = fp.z; b = .5; } }
+      if (q.p === "R") { if (S0.rip <= 0 || S0.rip >= 1) b = -1; else { var rr2 = 12 + S0.rip * 60 * (.85 + .15 * q.r), rx = 100 + rr2 * Math.cos(q.a), rz = rr2 * Math.sin(q.a) * .8; if (rx < 60 || rx > 166 || Math.abs(rz) > fmHW(rx) - 2) b = -1; else { var rp = FU(rx, fmTop(rx) + .8, rz); x = rp.x; y = rp.y; z = rp.z; b = (1 - S0.rip) * .7; } } }
     } else if (k === 1) {
-      var jp = a < 3.4 ? a : (t * .3) % 3.4, tgt = TBL[GOAL1], sx = -1.12, sz = .7;
+      var jp = st1(t, a), tgt = TBL[GOAL1], sx = -1.12, sz = .7;
       if (q.p === "G" || q.p === "K") { var dd = Math.hypot(x - sx, z - sz), rad = Math.min(1, jp / 1.1) * 2.6; b = jp < 1.3 ? Math.max(0, 1 - Math.abs(dd - rad) / .12) * .8 : 0; if (q.p === "K") b = b * .6 + .22; }
       if (q.p === "TB") { b = q.k === GOAL1 ? (jp > 1.1 ? .55 + .45 * Math.sin(t * 7) : .25) : .22; if (q.k === GOAL1 && jp > 1.1) y += .02 * Math.sin(t * 7); }
       if (q.p === "PP") { if (q.k === GOAL1) b = -1; else b = .3; }
       if (q.p === "PA") { var pt = pathAt(q.s), shown = (jp - 1.2) / 1.4; x = pt[0]; z = pt[1]; b = q.s < shown ? .85 : -1; }
       if (q.p === "ST") b = .35 + .3 * Math.sin(t * 3);
     } else {
-      var cy2 = a < 4 ? a : (t * .25 % 1) * 4, ang;
-      if (cy2 < .8) ang = cy2 / .8; else if (cy2 < 2.2) ang = 1; else if (cy2 < 3.3) ang = 1 - (cy2 - 2.2) / 1.1; else ang = 0;
-      ang = ang * ang * (3 - 2 * ang); var th = ang * 1.5708;
-      if (q.p === "B") { var len = q.v * .75; x = .05 + q.u * .85; y = -.1 + len * Math.cos(th); z = -.29 + len * Math.sin(th); b = .15 + ang * .4; }
-      if (q.p === "H") {   // 손: 판을 올리러 다가갔다가 함께 들어 올림
-        var reach = cy2 > 1.9 && cy2 < 3.6 ? Math.min(1, (cy2 - 1.9) / .3) * (cy2 > 3.3 ? 1 - (cy2 - 3.3) / .3 : 1) : 0;
-        var ex = .48, ey = -.1 + .75 * Math.cos(th) - .22, ez = -.29 + .75 * Math.sin(th) + .02;   // 판 끝 아래를 손바닥으로 받침
-        x += (ex - -.62) * reach; y += (ey - .05) * reach; z += (ez - .5) * reach;
-      }
+      var A2 = st2(t, a), th = A2.ang * 1.5708;
+      if (q.p === "B") { var len = q.v * .75; x = .05 + q.u * .85; y = -.1 + len * Math.cos(th); z = -.29 + len * Math.sin(th); b = .15 + A2.ang * .4; }
+      if (q.p === "H") { x += A2.off[0]; y += A2.off[1]; z += A2.off[2]; }
     }
     out.x = x; out.y = y; out.z = z; out.b = b;
   }
@@ -218,6 +266,7 @@
   var P3 = { x: 0, y: 0, z: 0, b: 0 }, MX = 0, MY = 0;
   function proj(k, q, t, a, cx0, cy0, R, yaw, outArr, i) {
     animPoint(k, q, t, a, P3);
+    if (k === 0) { yaw = yaw * .45 - .78; R *= 1.12; } else if (k === 2) yaw = yaw * .3 + .12;   // v10: FOLD MARK 은 앞-왼쪽 3/4 에서 (스티커 면이 보이게)
     if (k === 1) { yaw = yaw * .18 - .06; R *= 1.18; }   // v9.8: 지도는 거의 위에서 내려다보고 덜 돌려서 '골목 지도'로 읽히게
     var c = Math.cos(yaw), s = Math.sin(yaw), x = P3.x * c - P3.z * s, z = P3.x * s + P3.z * c, y = P3.y;
     var PIT = k === 1 ? -1.08 : k === 0 ? -.45 : -.32, cp = Math.cos(PIT + MY * .15), sp = Math.sin(PIT + MY * .15), y2 = y * cp - z * sp, z2 = y * sp + z * cp;
@@ -225,6 +274,68 @@
     outArr[i * 4] = cx0 + x * R * f; outArr[i * 4 + 1] = cy0 - y2 * R * f; outArr[i * 4 + 2] = f; outArr[i * 4 + 3] = P3.b;
   }
   var PA = new Float32Array(1600 * 4), PB = new Float32Array(1600 * 4);
+  function projP(k, X, Y, Z, cx0, cy0, R, yaw, o) {
+    if (k === 0) { yaw = yaw * .45 - .78; R *= 1.12; } else if (k === 2) yaw = yaw * .3 + .12;
+    if (k === 1) { yaw = yaw * .18 - .06; R *= 1.18; }
+    var c = Math.cos(yaw), s2 = Math.sin(yaw), x = X * c - Z * s2, z = X * s2 + Z * c;
+    var PIT = k === 1 ? -1.08 : k === 0 ? -.45 : -.32, cp = Math.cos(PIT + MY * .15), sp = Math.sin(PIT + MY * .15), y2 = Y * cp - z * sp, z2 = Y * sp + z * cp, f = 3.4 / (3.4 + z2);
+    o[0] = cx0 + x * R * f; o[1] = cy0 - y2 * R * f; return o;
+  }
+  /* v10 선 그리기: 점 사이를 이어 주는 빛의 선(넓고 옅은 번짐 + 가는 심) → 점 개수를 늘리지 않고 모양이 또렷하게 */
+  var _pp = [0, 0];
+  function stroke(k, pts, mm, cx0, cy0, R, yaw, col, lw, al, fill) {
+    if (al <= .01 || pts.length < 2) return;
+    ctx.beginPath();
+    for (var i = 0; i < pts.length; i++) { var q = pts[i], u = mm ? FU(q[0], q[1], q[2]) : { x: q[0], y: q[1], z: q[2] }; projP(k, u.x, u.y, u.z, cx0, cy0, R, yaw, _pp); if (i) ctx.lineTo(_pp[0], _pp[1]); else ctx.moveTo(_pp[0], _pp[1]); }
+    if (fill) { ctx.fillStyle = "rgba(" + col + "," + (al * fill).toFixed(3) + ")"; ctx.fill(); }
+    ctx.strokeStyle = "rgba(" + col + "," + (al * .16).toFixed(3) + ")"; ctx.lineWidth = lw * 4.5; ctx.stroke();
+    ctx.strokeStyle = "rgba(" + col + "," + Math.min(1, al).toFixed(3) + ")"; ctx.lineWidth = lw; ctx.stroke();
+  }
+  var WARM = "255,214,140", WHITE = "255,246,222", AMBER = "255,181,71", COOL = "214,206,186";
+  function drawLines(k, t, a, cx0, cy0, R, yaw, al) {
+    if (al <= .01) return;
+    var lw = Math.max(1, R / 120);
+    ctx.lineJoin = ctx.lineCap = "round";
+    if (k === 0) {
+      var S0 = st0(t, a);
+      // 차콜 뚜껑: 옆 삼각형 · 윗면을 옅게 채워 몸체와 구분
+      [55, -55].forEach(function (z) { stroke(0, [[0, 1, z], [10, 1, z], [58, 50, z], [0, 50, z], [0, 1, z]], 1, cx0, cy0, R, yaw, COOL, lw * .6, al * .4, .38); });
+      stroke(0, [[0, 50, 55], [58, 50, 55], [58, 50, -55], [0, 50, -55], [0, 50, 55]], 1, cx0, cy0, R, yaw, COOL, lw * .6, al * .4, .38);
+      FML.body.forEach(function (ln, i) { stroke(0, ln, 1, cx0, cy0, R, yaw, WARM, lw * (i === 5 ? .6 : 1), al * (i === 5 ? .35 : .75)); });
+      FML.lid.forEach(function (ln) { stroke(0, ln, 1, cx0, cy0, R, yaw, COOL, lw, al * .8); });
+      stroke(0, FML.slot[0], 1, cx0, cy0, R, yaw, WHITE, lw * 1.6, al);
+      stroke(0, FML.pad[0], 1, cx0, cy0, R, yaw, WHITE, lw * (1 + S0.flash), al * (.55 + .45 * S0.flash), .05 + S0.flash * .25);
+      stroke(0, FML.band[0], 1, cx0, cy0, R, yaw, AMBER, lw * (1.6 + S0.band * 1.6), al * (.3 + .7 * S0.band));
+      if (S0.L > .5) {   // 스티커: 폭 58 의 띠가 틈에서 50° 로
+        var b0 = S0.bo, b1 = S0.bo + S0.L, p = function (L, z) { return [66 + SDX * L, 50.5 + SDY * L, z]; };
+        stroke(0, [p(b0, 29), p(b1, 29), p(b1, -29), p(b0, -29), p(b0, 29)], 1, cx0, cy0, R, yaw, WHITE, lw * 1.2, al * S0.sOn, .28);
+        stroke(0, [p(b1 - 14, -20), p(b1 - 14, -6)], 1, cx0, cy0, R, yaw, "40,30,10", lw * 2.4, al * S0.sOn * .9);   // 번호 자리
+      }
+      if (S0.fist) { var f0 = S0.fist; stroke(0, [[f0[0] + SDX * 40, f0[1] + SDY * 40, 0], [f0[0], f0[1], 0]], 1, cx0, cy0, R, yaw, WARM, lw * 1.2, al * .5); }
+    } else if (k === 1) {
+      var jp = st1(t, a), base = -.5;
+      BLD.forEach(function (bk) { var h = base + bk[4]; stroke(1, [[bk[0], h, bk[2]], [bk[1], h, bk[2]], [bk[1], h, bk[3]], [bk[0], h, bk[3]], [bk[0], h, bk[2]]], 0, cx0, cy0, R, yaw, WARM, lw, al * .6, .05); });
+      TBL.forEach(function (tb, i) { var g = i === GOAL1 && jp > 1.1, y = -.42, d = .09; stroke(1, [[tb[0] - d, y, tb[1] - d], [tb[0] + d, y, tb[1] - d], [tb[0] + d, y, tb[1] + d], [tb[0] - d, y, tb[1] + d], [tb[0] - d, y, tb[1] - d]], 0, cx0, cy0, R, yaw, g ? WHITE : WARM, lw * (g ? 1.6 : 1), al * (g ? 1 : .55), g ? .25 : 0); });
+      stroke(1, [[-1.28, -.22, .55], [-.96, -.22, .55], [-.96, -.22, .85], [-1.28, -.22, .85], [-1.28, -.22, .55]], 0, cx0, cy0, R, yaw, AMBER, lw * 1.4, al * (.7 + .3 * Math.sin(t * 3)), .2);
+      if (jp < 1.3) { var rad = Math.min(1, jp / 1.1) * 2.6, ring = []; for (var i = 0; i <= 48; i++) { var th = i / 48 * 6.2832; ring.push([-1.12 + rad * Math.cos(th), -.5, .7 + rad * Math.sin(th)]); } stroke(1, ring, 0, cx0, cy0, R, yaw, WARM, lw, al * .5 * (1 - jp / 1.3)); }
+      var shown = clamp((jp - 1.2) / 1.4, 0, 1);
+      if (shown > 0) { var pts = []; for (var j = 0; j <= 40; j++) { var u = j / 40 * shown, pt = pathAt(u); pts.push([pt[0], -.46, pt[1]]); } stroke(1, pts, 0, cx0, cy0, R, yaw, WHITE, lw * 2.6, al); }
+      if (shown >= 1) { var tg = TBL[GOAL1], pr = .13 + .05 * Math.sin(t * 6), rg = []; for (var i2 = 0; i2 <= 36; i2++) { var t2 = i2 / 36 * 6.2832; rg.push([tg[0] + pr * Math.cos(t2), -.42, tg[1] + pr * Math.sin(t2)]); } stroke(1, rg, 0, cx0, cy0, R, yaw, AMBER, lw * 1.8, al); }
+    } else {
+      var A2 = st2(t, a), th = A2.ang * 1.5708;
+      stroke(2, [[-.15, -.95, -.32], [1.0, -.95, -.32], [1.0, 1.0, -.32], [-.15, 1.0, -.32], [-.15, -.95, -.32]], 0, cx0, cy0, R, yaw, COOL, lw, al * .55, .05);
+      var bc = function (u, v) { var len = v * .75; return [.05 + u * .85, -.1 + len * Math.cos(th), -.29 + len * Math.sin(th)]; };
+      stroke(2, [bc(0, 0), bc(1, 0), bc(1, 1), bc(0, 1), bc(0, 0)], 0, cx0, cy0, R, yaw, WHITE, lw * 1.5, al, .22 + A2.ang * .15);
+      // 손: 손가락 · 엄지 · 손바닥 · 손목을 굵은 빛 선으로
+      var o = A2.off, hp = function (x, y, z) { return [x + o[0], y + o[1], z + o[2]]; }, fw = lw * 5.5;
+      for (var f = 0; f < 4; f++) { var bx = -.78 + (f - 1.5) * .17; stroke(2, [hp(bx, .26, .5), hp(bx + (f - 1.5) * .07, .92 - Math.abs(f - 1.5) * .1, .53)], 0, cx0, cy0, R, yaw, WARM, fw, al * .42); }
+      stroke(2, [hp(-1.08, -.1, .5), hp(-1.36, .26, .55)], 0, cx0, cy0, R, yaw, WARM, fw, al * .42);
+      var palm = []; for (var pi = 0; pi <= 40; pi++) { var pa = pi / 40 * 6.2832, ca = Math.cos(pa), sa = Math.sin(pa); palm.push(hp(-.78 + .33 * (ca < 0 ? -1 : 1) * Math.pow(Math.abs(ca), .55), -.04 + .36 * (sa < 0 ? -1 : 1) * Math.pow(Math.abs(sa), .55), .5)); } stroke(2, palm, 0, cx0, cy0, R, yaw, WARM, lw * 1.2, al * .75, .12);
+      stroke(2, [hp(-.97, -.38, .5), hp(-.97, -.9, .45)], 0, cx0, cy0, R, yaw, WARM, lw * 1.2, al * .6);
+      stroke(2, [hp(-.59, -.38, .5), hp(-.59, -.9, .45)], 0, cx0, cy0, R, yaw, WARM, lw * 1.2, al * .6);
+    }
+  }
+
   // 발자국 (신발 밑창 모양의 점 묶음)
   var SOLE = []; for (var si = 0; si < 40; si++) { var aa = rr(0, 6.2832), rrr = Math.sqrt(Math.random()); var heel = si < 14; SOLE.push(heel ? [Math.cos(aa) * .42 * rrr - .62, Math.sin(aa) * .36 * rrr] : [Math.cos(aa) * .6 * rrr + .25, Math.sin(aa) * .48 * rrr]); }
   function drawFoot(x, y, ang, sz, al, left) {
@@ -306,6 +417,10 @@
       ctx.fillStyle = br > .35 ? "rgba(255,246,222," + Math.min(1, al).toFixed(3) + ")" : "rgba(255,214,140," + Math.min(1, al).toFixed(3) + ")";
       ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
     }
+    // v10 윤곽 빛선: 머무를 때 또렷하게, 넘어가는 동안엔 점만 날아가도록 선은 잠깐 사라짐
+    var lA = 1 - Math.min(1, mF / .3), lB = Math.max(0, (mF - .7) / .3);
+    drawLines(i0, t, aA, XA - cam, YA, Rz, yaw, lA * lA * (3 - 2 * lA));
+    if (morph) drawLines(i0 + 1, t, aB, XB - cam, YB, Rz, yaw, lB * lB * (3 - 2 * lB));
     // 0 → 1 사이: 사람 발자국이 물결을 따라 한 걸음씩
     if (i0 === 0 && mF > .01 && mF < .99) {
       var STEPS = 9;
@@ -326,7 +441,7 @@
       if (act > .85 && x0 > 0 && x0 < W) {
         ctx.font = "600 12px Pretendard, sans-serif"; ctx.textAlign = "center";
         var ha = (hoverStop === s ? .95 : .5) * (.75 + .25 * Math.sin(t * 3));
-        ctx.fillStyle = "rgba(255,226,160," + ha.toFixed(3) + ")"; ctx.fillText("● " + HINT[s], x0, Yc + Rz * (s === 1 ? 1.72 : 1.6));
+        ctx.fillStyle = "rgba(255,226,160," + ha.toFixed(3) + ")"; ctx.fillText("● " + HINT[s], x0, top + 26);
       }
     }
     idx.forEach(function (li, k) { li.classList.toggle("is-on", k === cur); li.classList.toggle("is-past", k < cur); });

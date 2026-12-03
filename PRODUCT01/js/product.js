@@ -435,12 +435,14 @@
         // 모듈 아래 조명선 (호박색) — 맨 아래 앞의 얇은 선
         var amb = meshes.filter(function (o) { var c = C(o); return o.userData.mn === "플라스틱" && c.y < .2; }), ambM = amb[0] ? amb[0].material : null;
         amb.forEach(function (o) { o.material = ambM; }); if (ambM) { ambM.color.set(0x6b4a14); ambM.emissive = new T.Color(0xFFB547); ambM.emissiveIntensity = .35; }
+        var ambC = amb.length ? boxOf(amb).getCenter(new T.Vector3()) : new T.Vector3(0, .05, .1), ambZ = amb.length ? boxOf(amb).max.z : .1;
         // 상태 점 (쓰레기통 위)
         var dot = meshes.filter(function (o) { var c = C(o); return o.userData.mn === "페인트 (1)" && c.y > .6 && c.y < .8; });
         dot.forEach(function (o) { o.material.emissive = new T.Color(0x9BE07A); o.material.emissiveIntensity = 0; });
         var M = {
           group: wrap, root: root, plate: plate, bin: bin, scr: scr, stex: stex, scv: scv, capMat: capMat, tagMat: tagMat, rM: rM, dot: dot, lampN: lampN,
           fold: opt && opt.open ? 1 : 0, tFold: opt && opt.open ? 1 : 0, tilt: 0, tTilt: 0, mode: "idle", pulse: 0, tagPulse: 0, readerPulse: 0, lampOn: 0, tLampOn: opt && opt.lamp ? 1 : .2,
+          ambC: ambC, ambZ: ambZ, ambI: .35, readerBoost: 0,
           P: { lamp: [.125, 2.0, .01, 0, 0, 1], display: [dc.x + dsz.x * .36, dc.y + dsz.y * .4, db.max.z + .01, 0, 0, 1], reader: [rc.x, rc.y, rb.max.z + .01, 0, 0, 1], plate: null, bin: null, tag: [tc.x + .006, tc.y, tc.z, 1, 0, 0] }
         };
         M.ha = opt && opt.open ? 0 : Math.PI / 2; M.hv = 0;
@@ -473,9 +475,9 @@
           if (capMat) capMat.emissiveIntensity = .08 + M.lampOn * (.55 + .12 * Math.sin(t * 2.2)) + M.pulse * .8;
           M.pulse = Math.max(0, M.pulse - dt * .9);
           if (tagMat) tagMat.emissiveIntensity = M.tagPulse * (1.2 + .5 * Math.sin(t * 14)); M.tagPulse = Math.max(0, M.tagPulse - dt * .5);
-          rM.forEach(function (o) { if (o.userData.mn === "플라스틱 (1)") o.material.emissiveIntensity = Math.max(M.readerPulse * 1.8, M.fold < .05 ? .25 + .2 * Math.sin(t * 2.4) : .15); }); M.readerPulse = Math.max(0, M.readerPulse - dt * .5);   // 숨쉬듯 '여기에 대세요' → 대면 밝게
+          rM.forEach(function (o) { if (o.userData.mn === "플라스틱 (1)") o.material.emissiveIntensity = Math.max(M.readerPulse * 1.8 + M.readerBoost * 3, M.fold < .05 ? .25 + .2 * Math.sin(t * 2.4) : .15); }); M.readerPulse = Math.max(0, M.readerPulse - dt * .5);   // 숨쉬듯 '여기에 대세요' → 대면 밝게
           // 모듈 아래 호박색 조명선: 판이 내려오는 동안 흐르듯, 쓰레기통이 가득 차면 깜박
-          if (ambM) { var moving = Math.abs(M.fold - M.tFold) > .01; ambM.emissiveIntensity = M.full ? (Math.sin(t * 8) > 0 ? 1.6 : .05) : moving ? .6 + .9 * Math.abs(Math.sin(t * 6)) : .35; }
+          if (ambM) { var moving = Math.abs(M.fold - M.tFold) > .01; ambM.emissiveIntensity = M.full ? (Math.sin(t * 8) > 0 ? 1.6 : .05) : moving ? .6 + .9 * Math.abs(Math.sin(t * 6)) : .35; M.ambI = ambM.emissiveIntensity; }
           dot.forEach(function (o) { o.material.emissiveIntensity = (M.tilt > .05 ? 1.2 : .25) + .2 * Math.sin(t * 3); });
           scr.material.emissiveIntensity = 1.05 + M.pulse * .3;
         };
@@ -990,7 +992,8 @@
       display: { no: "02 · 디스플레이", t: "이 자리의 지금 상태", d: "비었는지, 누구를 기다리는지(번호와 도착 시각만), 얼마나 더 쓸 수 있는지를 보여 줍니다. 얼굴이나 이름은 띄우지 않습니다.", v: { yaw: .26, pitch: .05, dist: 2.1, t: [0, 1.6, 0] },
         act: [["비어 있음", function (m) { m.setScreen("idle"); }], ["기다리는 중", function (m) { m.setScreen("wait"); }], ["사용 중", function (m) { m.setScreen("use"); }]] },
       reader: { no: "03 · 대는 곳", t: "트레이를 대는 곳", d: "흰 원형 조명이 숨쉬듯 켜졌다 꺼지며 '여기에 대세요'라고 알려 줍니다. 약도 스티커가 붙은 트레이 옆면을 대면 조명이 밝아지고, 번호와 시간이 맞으면 판이 내려옵니다.", v: { yaw: .3, pitch: .02, dist: .95, t: [0, 1.3, 0] },
-        act: [["트레이 대 보기", function (m, S) { m.readerPulse = 1; m.setScreen("ok"); setTimeout(function () { m.tFold = 1; S.orbit.to({ yaw: .7, pitch: .3, dist: 1.5, t: [0, 1.06, .08] }, 1.6); }, 700); }]] },
+        on: function (m, S) { if (S.tapTray) setTimeout(function () { if (S.cur === "reader") S.tapTray(); }, 1300); }, off: function (m, S) { if (S.tapStop) S.tapStop(); },
+        act: [["트레이 대 보기", function (m, S) { if (S.tapTray) S.tapTray(); }]] },
       plate: { no: "04 · 판", t: "내려오는 판", d: "평소에는 세워져 기둥 안에 들어가 있다가, 확인이 끝나면 천천히 내려와 꼬치 트레이를 올리는 판이 됩니다. 아래 걸이는 무게로 늘 아래를 향해서, 판을 올리면 기둥의 걸이 홈에 쏙 들어가고 판을 내리면 다시 늘어져 가방을 걸 수 있습니다.", v: { yaw: .8, pitch: .36, dist: 2.0, t: [0, 1.0, .1] },
         on: function (m) { m.tFold = 1; }, act: [["판 올려 접기", function (m) { m.tFold = 0; }, 1], ["판 내리기", function (m) { m.tFold = 1; }]] },
       bin: { no: "05 · 쓰레기통 모듈", t: "기울어 나오는 쓰레기통", d: "아래 모듈은 쓰레기통입니다. 다 먹은 꼬치와 트레이는 위쪽 틈으로 버립니다. 맨 아래 호박색 조명선은 판이 내려올 때 흐르듯 켜지고, 통이 가득 차면 깜박여 수거할 때를 알립니다. 수거할 때는 모듈이 앞으로 기울어 나와 통째로 비웁니다.", v: { yaw: .78, pitch: .2, dist: 2.6, t: [0, .5, .08] },
@@ -1003,7 +1006,7 @@
     function stageSF(host) {
       var sc = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, .05, 40), S = { host: host, sc: sc, cam: cam, interactive: true, cur: null, pins: {} };
       sc.environment = ENV_DAY; sc.environmentIntensity = .72;
-      keyLight(sc, 0xFFF1DC, 3.3, new T.Vector3(-2.2, 4, 3), 1.6, new T.Vector3(0, 1, 0));
+      var KEYL = keyLight(sc, 0xFFF1DC, 3.3, new T.Vector3(-2.2, 4, 3), 1.6, new T.Vector3(0, 1, 0)), DIM = 0;
       var fill = new T.DirectionalLight(0xDDE6FF, .28); fill.position.set(2.5, 2, -2); sc.add(fill); realLight(sc, 1.6);
       ground(sc, 1.2, .9, .32, .8);
       var HOME = { yaw: .5, pitch: .1, dist: 5.4, t: [0, 1.05, 0] };
@@ -1014,6 +1017,65 @@
         b.addEventListener("click", function () { S.focus(k); }); pinsBox.appendChild(b); S.pins[k] = b;
       });
       buildSF(function (m) { S.m = m; sc.add(m.group); });
+      /* v10: '트레이 대 보기' — 약도 스티커 붙은 트레이가 둥근 조명에 툭 닿으면 → 조명이 밝게 빛나고 → 판이 내려오며
+         바닥 호박색 조명이 흐르고 → 트레이가 판 위에 놓임 */
+      var TR = (function () {
+        var g = new T.Group(), paper = new T.MeshStandardMaterial({ color: 0xF4F1E8, roughness: .78 }), L = .19, Wd = .075, Hh = .035, th = .0025;
+        function slab(w, h, d, x, y, z, rx, rz) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), paper); m.position.set(x, y, z); m.rotation.x = rx || 0; m.rotation.z = rz || 0; m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+        slab(L, th, Wd, 0, th / 2, 0);
+        slab(L + .012, Hh, th, 0, Hh / 2, Wd / 2 + .004, -.2); slab(L + .012, Hh, th, 0, Hh / 2, -Wd / 2 - .004, .2);
+        slab(th, Hh, Wd, L / 2 + .004, Hh / 2, 0, 0, .2); slab(th, Hh, Wd, -L / 2 - .004, Hh / 2, 0, 0, -.2);
+        var c = screenCanvas(512, 128), x = c.getContext("2d");
+        x.fillStyle = "#FBF8EE"; x.fillRect(0, 0, 512, 128); x.strokeStyle = "#1c1c1a"; x.lineWidth = 4; x.strokeRect(14, 16, 104, 96);
+        x.fillStyle = "#1c1c1a"; x.font = "800 66px Pretendard, sans-serif"; x.textAlign = "center"; x.fillText("12", 66, 88);
+        x.strokeStyle = "#b8862c"; x.lineWidth = 4; x.beginPath(); x.moveTo(150, 70); x.lineTo(240, 70); x.lineTo(270, 50); x.lineTo(370, 50); x.stroke();
+        [150, 270, 370].forEach(function (px, i) { x.beginPath(); x.arc(px, i === 1 ? 50 : (i ? 50 : 70), 9, 0, 6.3); x.fillStyle = i === 2 ? "#E8B53A" : "#FBF8EE"; x.fill(); x.stroke(); });
+        x.fillStyle = "#1c1c1a"; for (var i = 0; i < 49; i++) if ((i * 7 + (i >> 2) * 3) % 5 < 3) x.fillRect(408 + (i % 7) * 12, 22 + ((i / 7) | 0) * 12, 11, 11);
+        var tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+        [1, -1].forEach(function (sd) { var st = new T.Mesh(new T.PlaneGeometry(.13, .0325), new T.MeshStandardMaterial({ map: tex, roughness: .6 })); st.position.set(0, Hh * .52, sd * (Wd / 2 + .0075)); st.rotation.x = -sd * .2; if (sd < 0) st.rotation.y = Math.PI; g.add(st); });
+        g.visible = false; sc.add(g); return g;
+      })();
+      function glowS(col, sz) {
+        var c = screenCanvas(128, 128), gx = c.getContext("2d"), gr = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        gr.addColorStop(0, col.replace("A", "1")); gr.addColorStop(.3, col.replace("A", ".4")); gr.addColorStop(1, col.replace("A", "0")); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
+        var sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), blending: T.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, opacity: 0 }));
+        sp.scale.setScalar(sz); sp.renderOrder = 4; sc.add(sp); return sp;
+      }
+      var gRingS = glowS("rgba(255,244,214,A)", .32), gAmbS = glowS("rgba(255,181,71,A)", .9);
+      var ringPL = new T.PointLight(0xFFF6E6, 0, .9, 1.6), ambPL = new T.PointLight(0xFFB547, 0, 1.4, 1.6); sc.add(ringPL); sc.add(ambPL);
+      var SEQ = null, tw3 = new T.Vector3(), tw4 = new T.Vector3();
+      S.tapStop = function () { SEQ = null; TR.visible = false; };
+      S.tapTray = function () {
+        if (!S.m) return; var m = S.m; S.touched = true;
+        if (m.tEx > .5) { m.tEx = 0; }
+        var wasOpen = m.fold > .5; m.tFold = 0; m.setScreen("wait");
+        O.to(PART.reader.v, 1.0);
+        SEQ = { t: wasOpen ? -1.1 : 0, stage: 0 };
+      };
+      function trayPath(m, s) {   // 0..1: 오른쪽 앞에서 조명 앞으로 / 1..2: 살짝 물러남 / 2..3: 판 위로
+        var r = m.P.reader, rd = tw3.set(r[0], r[1] - .035, r[2] + .052);
+        var st = tw4.set(r[0] + .42, r[1] - .2, r[2] + .45);
+        var pl = new T.Vector3(0, .012, .14); m.plate.localToWorld(pl);
+        if (s <= 1) { var e = eio(s); return [st.x + (rd.x - st.x) * e, st.y + (rd.y - st.y) * e + Math.sin(e * 3.1416) * .05, st.z + (rd.z - st.z) * e]; }
+        if (s <= 2) { var b = eio(s - 1); return [rd.x + .02 * b, rd.y + .02 * b, rd.z + .09 * b]; }
+        var u = eio(Math.min(1, s - 2)), bx = rd.x + .02, by = rd.y + .02, bz = rd.z + .09;
+        return [bx + (pl.x - bx) * u, by + (pl.y - by) * u + Math.sin(u * 3.1416) * .06, bz + (pl.z - bz) * u];
+      }
+      function runSeq(dt, t) {
+        var m = S.m, q = SEQ; q.t += dt; var T0 = q.t;
+        if (T0 < 0) { TR.visible = false; return; }
+        TR.visible = true; var s, tilt = 0;
+        if (T0 < .9) s = T0 / .9;                                  // 다가감
+        else if (T0 < 1.5) { s = 1; tilt = Math.sin(Math.min(1, (T0 - .9) / .18) * 3.1416) * .04; }   // 툭 · 머무름
+        else if (T0 < 2.1) s = 1 + (T0 - 1.5) / .6;               // 물러남
+        else if (T0 < 3.6) s = 2;                                  // 판이 내려오는 동안 기다림
+        else s = 2 + Math.min(1, (T0 - 3.6) / .9);                 // 판 위로 내려놓기
+        var p = trayPath(m, s); TR.position.set(p[0], p[1] - tilt * .3, p[2] - tilt); TR.rotation.set(0, 0, 0);
+        if (q.stage === 0 && T0 >= .9) { q.stage = 1; m.readerPulse = 1; m.readerBoost = 1; m.pulse = 1; m.setScreen("ok"); }
+        if (q.stage === 1 && T0 >= 1.8) { q.stage = 2; m.tFold = 1; O.to({ yaw: .55, pitch: .14, dist: 3.3, t: [0, .84, .12] }, 1.8); }
+        if (q.stage === 2 && T0 >= 4.6) { q.stage = 3; m.setScreen("use"); }
+        m.readerBoost = Math.max(0, m.readerBoost - dt * .55);
+      }
       function setInfo(k) {
         info.classList.add("is-swap");
         setTimeout(function () {
@@ -1027,7 +1089,7 @@
       }
       S.focus = function (k) {
         if (!S.m) return;
-        if (S.cur && PART[S.cur].off && S.cur !== k) PART[S.cur].off(S.m);
+        if (S.cur && PART[S.cur].off && S.cur !== k) PART[S.cur].off(S.m, S);
         S.cur = k; O.spin = false;
         if (k && S.m.tEx > .5) { S.m.tEx = 0; var eb = $("#ppExplode"); if (eb) { eb.setAttribute("aria-pressed", "false"); eb.textContent = "분해해서 보기"; } pinsBox.classList.remove("is-label"); }
         $$("#ppParts button").forEach(function (b) { b.classList.toggle("is-on", b.getAttribute("data-part") === k); });
@@ -1072,7 +1134,18 @@
         if (!S.m) return; O.update(dt, DRAG.on && E.active === S); O.apply(cam);
         if (!S.touched && !S.cur && !reduced && S.m.tEx < .5) { idleT += dt; if (idleT > idleNext) { idleT = 0; S.m.tFold = S.m.tFold > .5 ? 0 : 1; idleNext = 2.6 + ((Math.sin(t * 12.9898) * 43758.5453) % 1 + 1) % 1 * 3.2; } }
         if (foldR && doc.activeElement !== foldR) foldR.value = Math.round(S.m.fold * 100);
+        if (SEQ) runSeq(dt, t);
+        // 연출 동안 주변을 살짝 어둡게 → 둥근 조명 · 바닥 빛이 눈에 들어오게
+        DIM = damp(DIM, SEQ && SEQ.t > .4 && SEQ.t < 8 ? 1 : 0, 2.2, dt);
+        sc.environmentIntensity = .72 * (1 - .5 * DIM); KEYL.intensity = 3.3 * (1 - .55 * DIM);
         S.m.update(dt, t);
+        // v10 조명 빛: 둥근 조명(흰빛) · 바닥 조명선(호박빛)이 실제로 주변을 비춤
+        var rr = S.m.P.reader, rp = Math.min(1.4, S.m.readerPulse + S.m.readerBoost);
+        gRingS.position.set(rr[0], rr[1], rr[2] + .015); gRingS.material.opacity = Math.min(1, .06 + rp * .9); gRingS.scale.setScalar(.2 + rp * .22);
+        ringPL.position.set(rr[0], rr[1], rr[2] + .12); ringPL.intensity = rp * 1.8;
+        var ai = clamp((S.m.ambI - .35) / 1.2, 0, 1), afterOpen = SEQ && SEQ.stage >= 2 ? .35 : 0, aI = Math.max(ai, afterOpen);
+        gAmbS.position.set(S.m.ambC.x, S.m.ambC.y + .01, S.m.ambZ + .03); gAmbS.material.opacity = aI * .85; gAmbS.scale.set(.5 + aI * .5, .22 + aI * .2, 1);
+        ambPL.position.set(S.m.ambC.x, S.m.ambC.y + .04, S.m.ambZ + .18); ambPL.intensity = aI * 2.2;
         // 판 · 쓰레기통 점 위치는 움직이는 부분을 따라감
         var pl = new T.Vector3(0, .012, .15); S.m.plate.localToWorld(pl); S.m.P.plate = [pl.x, pl.y, pl.z, 0, .3, 1];
         var bn = new T.Vector3(.1, .36, .01); S.m.bin.localToWorld(bn); S.m.P.bin = [bn.x, bn.y, bn.z, 0, 0, 1];
