@@ -24,5 +24,5 @@ function updateSectionMotion() {
   sequence.style.setProperty('--scene-entry', easeProgress((height - top) / (height * .72)));
 }
 
-function updateScroll(){const r=track.getBoundingClientRect(),range=track.offsetHeight-hero.offsetHeight,p=Math.max(0,Math.min(1,-r.top/Math.max(1,range)));hero.style.setProperty('--progress',p*100+'%');if(!reduced){updateSectionMotion();hero.style.setProperty('--title-opacity',String(1-p*.5));if(viewer.hasAttribute('src'))viewer.setAttribute('camera-orbit',(30+p*360)+'deg 78deg 91%');}queued=false;}
+function updateScroll(){const r=track.getBoundingClientRect(),range=track.offsetHeight-hero.offsetHeight,p=Math.max(0,Math.min(1,-r.top/Math.max(1,range)));hero.style.setProperty('--progress',p*100+'%');if(!reduced){updateSectionMotion();hero.style.setProperty('--title-opacity',String(1-p*.5));if(viewer.hasAttribute('src'))viewer.setAttribute('camera-orbit',(30+p*360)+'deg 78deg 100%');}queued=false;}
 addEventListener('scroll',()=>{if(!queued){queued=true;requestAnimationFrame(updateScroll);}},{passive:true});addEventListener('resize',updateScroll);updateScroll();

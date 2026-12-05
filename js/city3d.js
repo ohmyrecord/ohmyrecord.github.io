@@ -621,6 +621,7 @@
                      "streetfold", "foldmark", "sticker", "kit_street", "tower",
                      "floway", "staygap_motion_v7", "naviar", "naviar_card"];   // v4.5 팀원 제품
   if (window.MD_LITE) MODEL_NAMES = MODEL_NAMES.filter(function (n) { return /bld|sign|streetfold|kit_street|floway|staygap_motion_v7|naviar/.test(n); });   // 휴대폰용: 가볍게
+  if (!window.MD_LITE) MODEL_NAMES.push("naviar_walker");
   var MD = {}, MODELS_PARSED = false, loadStarted = false;
   // 사람: 게임과 같은 Mixamo 뼈대 모델 (짙은 실루엣으로) — 예전 이름(person_01 ...)에 연결
   var PEOPLE_MAP = { person_01: "character2", person_02: "remy", person_03: "character4", person_04: "ch07_nonpbr", person_05: "character1", person_06: "character3" };
@@ -1283,7 +1284,7 @@
       var wk = cloneRig(R0), p3 = sp[3];
       wk.root.position.set(p3[0], 0, p3[1]); wk.root.rotation.y = Math.atan2(a1.ux, a1.uy);   // 골목 아래(큰길) 쪽을 봄
       scene.add(wk.root); poseWalk(wk, 0, 0); wk.sync && wk.sync();
-      scene.add(vz); PROD.team.worker = wk;
+      scene.add(vz); PROD.team.worker = wk; attachNaviarWalker(wk, MD.naviar_walker);
       var cart = new T.Group(), cm = new T.MeshStandardMaterial({ color: 0x5b5d55, roughness: 0.7 }), cy = new T.MeshStandardMaterial({ color: 0xF2D94B, roughness: 0.5 });
       var bx = new T.Mesh(new T.BoxGeometry(0.55 * M, 0.7 * M, 0.45 * M), cm); bx.position.y = 0.45 * M; cart.add(bx);
       var lip = new T.Mesh(new T.BoxGeometry(0.57 * M, 0.07 * M, 0.47 * M), cy); lip.position.y = 0.82 * M; cart.add(lip);
@@ -1310,6 +1311,64 @@
       var r = extra(i ? "person_05" : "person_03", 0, 0, 0, null, {}); if (!r) return;
       r.runner = { s0: q[0], lat: q[1], dir: q[2], sp: 15 + i * 2 };   // v9.8: 어색한 달리기 동작 대신 보통 걸음
     });
+  }
+  function attachNaviarWalker(wr, asset) {
+    if (!asset || !wr.mx) return;
+    var model = asset.scene.clone(true);
+    model.updateMatrixWorld(true);
+    var worker = model.children[0], cart = model.children[1], mask = worker.getObjectByName("AR_마스크");
+    var group = new T.Group(), box = wr.mesh.parent;
+    box.add(group);
+    var bones = wr.mesh.skeleton.bones.slice(), inverses = wr.mesh.skeleton.boneInverses.slice();
+    var byName = {};
+    bones.forEach(function (bone, i) { if (!(bone.name in byName)) byName[bone.name] = i; });
+    function joint(parent, x, y, z, origin) {
+      var bone = new T.Bone();
+      parent.add(bone); bone.position.set(x, y, z);
+      bones.push(bone); inverses.push(new T.Matrix4().makeTranslation(-origin[0], -origin[1], -origin[2]));
+      return bones.length - 1;
+    }
+    var fixed = joint(group, 0, 0, 0, [0,0,0]);
+    var arm = joint(group, -.12,.78,-.02, [-.12,.78,-.02]);
+    var elbow = joint(bones[arm], -.015,-.13,.09, [-.135,.65,.07]);
+    var skeleton = new T.Skeleton(bones, inverses);
+    function addSkin(source, headOnly) {
+      var geo = source.geometry.clone().applyMatrix4(source.matrixWorld);
+      var pos = geo.attributes.position, ids = new Uint16Array(pos.count * 4), ws = new Float32Array(ids.length);
+      for (var i = 0; i < pos.count; i++) {
+        var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        var side = x >= 0 ? "Left" : "Right", a, b, mix;
+        if (headOnly || y >= .85) { a = b = byName.Head; mix = 0; }
+        else if (y < .12) { a = byName[side+"Foot"]; b = byName[side+"Leg"]; mix = sstep(.045,.105,y); }
+        else if (y < .37) { a = byName[side+"Leg"]; b = byName[side+"UpLeg"]; mix = sstep(.22,.32,y); }
+        else if (y < .55) { a = byName[side+"UpLeg"]; b = byName.Hips; mix = sstep(.42,.54,y); }
+        else if (y < .80) {
+          a = byName.Hips; b = byName.Spine2; mix = sstep(.54,.75,y);
+          if (z > .055 && Math.abs(x) > .082) {
+            a = byName.Spine2; b = x < 0 ? arm : fixed; mix = sstep(.055,.095,z);
+            if (x < 0 && z >= .095) { a = arm; b = elbow; mix = sstep(.095,.145,z); }
+          }
+        } else { a = byName.Spine2; b = byName.Head; mix = sstep(.806,.848,y); }
+        ids[i*4] = a; ids[i*4+1] = b; ws[i*4] = 1-mix; ws[i*4+1] = mix;
+      }
+      geo.setAttribute("skinIndex", new T.BufferAttribute(ids,4));
+      geo.setAttribute("skinWeight", new T.BufferAttribute(ws,4));
+      var mesh = new T.SkinnedMesh(geo, source.material);
+      mesh.bind(skeleton,new T.Matrix4()); mesh.frustumCulled=false;
+      mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh);
+    }
+    addSkin(worker,false);
+    var led;
+    mask.traverse(function (o) { if (o.isMesh) { addSkin(o,true); if (/LED_/.test(o.material.name)) led=o.material; } });
+    group.add(cart); cart.traverse(function (part) { if (part.isMesh) part.receiveShadow = true; });
+    group.visible=false;
+    wr.relayModel={group:group, shoulder:bones[arm], elbow:bones[elbow], led:led};
+  }
+  function showNaviarWalker(active) {
+    var team = PROD.team, wr = team && team.worker;
+    if (!wr || !wr.relayModel) return;
+    wr.relayModel.group.visible = active;
+    wr.mesh.visible = team.visor.visible = team.cart.visible = !active;
   }
   var EXTRAS = [];
   function tickExtras() {
@@ -2080,7 +2139,7 @@
     re.root.updateMatrixWorld(true);
   }
 
-  function teamHide() { if (!TM) return; if (TM.tour) TM.tour.root.visible = false; if (TM.elder) TM.elder.root.visible = false; if (TM.hud) TM.hud.visible = false;
+  function teamHide() { showNaviarWalker(false); if (!TM) return; if (TM.tour) TM.tour.root.visible = false; if (TM.elder) TM.elder.root.visible = false; if (TM.hud) TM.hud.visible = false;
     var t = PROD.team; if (t && t.worker && TM.w0) { t.worker.root.position.copy(TM.w0); t.worker.root.rotation.y = TM.wry; poseWalk(t.worker, 0, 0); t.cart.position.copy(TM.c0); placeVisor(); }
     if (t && t.staygap) { t.staygap.visible = false; if (t.staygap.userData.pose) t.staygap.userData.pose(0); } }
   api.teamReady = function () { return !!(api.ok && api.modelsReady && PROD.team && teamInit() && TM.ok); };
@@ -2146,10 +2205,16 @@
       var walkW = sstep(0.0, 0.42, u), from3 = w0.clone().addScaledVector(fa, -9 * M);
       wr.root.position.copy(from3).lerp(w0, walkW); wr.root.rotation.y = Math.atan2(fa.x, fa.z); poseWalk(wr, walkW * 40, walkW < 1 ? 1 : 0);
       T3.cart.position.copy(wr.root.position).addScaledVector(fa, 0.85 * M).add(new T.Vector3(0.2 * M, 0, 0));
+      showNaviarWalker(true);
       var working = sstep(0.42, 0.48, u);
       var rch = sstep(0.55, 0.6, u) * (1 - sstep(0.72, 0.78, u)); wr.b.armR.rotation.x = -0.6 * rch; wr.b.elbR.rotation.x = -0.8 * rch;   // 허리는 굽히지 않음 (바이저가 머리에서 어긋나지 않게)
       placeVisor();
       if (TM.led) TM.led.emissiveIntensity = 0.1 + 1.4 * working * (0.75 + 0.25 * Math.sin(u * 120));
+      if (wr.relayModel) {
+        wr.relayModel.shoulder.rotation.x = wr.b.armR.rotation.x;
+        wr.relayModel.elbow.rotation.x = wr.b.elbR.rotation.x;
+        if (wr.relayModel.led && TM.led) wr.relayModel.led.emissiveIntensity = TM.led.emissiveIntensity;
+      }
       var hs = working > 0.5 ? 1 : 0; if (hs !== TM.hst) { TM.hst = hs; drawHud(TM.hc, hs); TM.ht.needsUpdate = true; }
       TM.hud.visible = u > 0.06 && u < 0.95; TM.hud.position.copy(wr.root.position).add(new T.Vector3(0, 2.15 * M, 0)).addScaledVector(fa, 0.2 * M);
       var cp3 = w0.clone().addScaledVector(fa, 2.6 * M).add(new T.Vector3(0.9 * M, 0, 0)); cp3.y = 1.6 * M;
@@ -2241,6 +2306,7 @@
     draw(cam, t);
   };
   function draw(cam, t) {
+    showNaviarWalker(false);
     if (RL && RL.her.root.visible) setRelayIdle();
     camera.position.copy(cam.pos);
     if (cam.q) camera.quaternion.copy(cam.q); else { camera.up.copy(cam.up); camera.lookAt(cam.look); }

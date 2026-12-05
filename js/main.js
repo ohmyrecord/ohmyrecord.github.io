@@ -101,7 +101,8 @@
     nm.appendChild(nmt); nm.appendChild(ar);
     var ln = doc.createElement("div"); ln.className = "card-line"; ln.textContent = p.line;
     info.appendChild(no); info.appendChild(nm); info.appendChild(ln);
-    a.appendChild(img); a.appendChild(info); $("grid").appendChild(a);
+    a.appendChild(img);
+    a.appendChild(info); $("grid").appendChild(a);
   });
 
   /* v9.2 제품 카드 — 카드 위에서는 마우스 화살표 대신 노란 빛(그라데이션)이 뒤따라오고,
